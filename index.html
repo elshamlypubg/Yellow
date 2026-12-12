@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Yellow Pro — تحدي الرجل الأصفر واستوديو البرمجة المتقدم</title>
+  <title>Yellow Pro Studio v4 — استوديو بناء المواقع والتطبيقات المجاني</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -12,18 +12,18 @@
       <div class="brand">
         <div class="brand-logo">⚡</div>
         <span>Yellow Pro</span>
-        <span class="brand-tag">Studio v3</span>
+        <span class="brand-tag">Studio v4 • مجاني بالكامل</span>
       </div>
 
       <nav class="nav-tabs" aria-label="الأقسام الرئيسية">
-        <button class="nav-tab active" id="tab-challenge" type="button" onclick="switchView('challenge')">
+        <button class="nav-tab" id="tab-challenge" type="button" onclick="switchView('challenge')">
           تحدي الرجل الأصفر
         </button>
-        <button class="nav-tab" id="tab-programming" type="button" onclick="switchView('programming')">
-          قسم البرمجة المتقدم
+        <button class="nav-tab active" id="tab-programming" type="button" onclick="switchView('programming')">
+          استوديو البرمجة الاحترافي
         </button>
         <button class="nav-tab" id="tab-sidebar-tools" type="button" onclick="switchView('sidebar-tools')">
-          القائمة الجانبية والمهام
+          المهام والقائمة الجانبية
         </button>
       </nav>
 
@@ -36,14 +36,14 @@
 
   <main class="container">
     <!-- قسم تحدي الرجل الأصفر -->
-    <section class="view-section active" id="view-challenge">
+    <section class="view-section" id="view-challenge">
       <div class="card">
         <div class="hero-banner">
           <div>
             <h1 class="hero-title">🏆 تحدي الرجل الأصفر</h1>
             <p class="hero-sub">سجّل التزامك اليومي وتابع تفوقك في <strong id="seasonTitle">موسم 2026</strong></p>
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <div class="btn-row">
             <button class="btn btn-ghost" type="button" onclick="jumpToToday()">↑ اليوم</button>
             <button class="btn btn-ghost" type="button" onclick="exportSnapshot()">⬇ تصدير نسخة</button>
             <button class="btn btn-danger" type="button" onclick="resetChallenge()">تصفير السجل</button>
@@ -88,128 +88,162 @@
       <div class="days-grid" id="daysGrid"></div>
     </section>
 
-    <!-- قسم البرمجة المتقدم -->
-    <section class="view-section" id="view-programming">
+    <!-- استوديو البرمجة الاحترافي من البداية للنهاية -->
+    <section class="view-section active" id="view-programming">
+      <!-- 1. شريط البدء السريع والقوالب الجاهزة من الصفر -->
       <div class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">🛠️ استوديو البرمجة المتكامل (12 أداة + محرر قوالب + APK/Termux)</h2>
-            <p class="hero-sub">ابني تطبيقات ملف واحد مستقلة، جرّب قوالب جاهزة، عاين بمقاسات أجهزة مختلفة، وصدّر مشروعك بضغطة زر.</p>
+            <h2 class="card-title">🚀 استوديو بناء المواقع والتطبيقات من الصفر للنهاية (مجاني 100%)</h2>
+            <p class="hero-sub">ابدأ بقالب مشروع كامل (صفحة هبوط، تطبيق ويب SPA، متجر/قائمة منتجات، أو لوحة مهام)، عدّل HTML/CSS/JS مباشرة، عاين النتيجة فوراً، وصدّر مشروعك كملف واحد أو حزمة ملفات جاهزة للنشر.</p>
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn btn-yellow" type="button" onclick="downloadSingleApp()">⬇ تحميل التطبيق (.html)</button>
-            <button class="btn btn-green" type="button" onclick="rebuildStudio()">🔄 تحديث المعاينة</button>
-            <button class="btn btn-ghost" type="button" onclick="selectAllModules()">تحديد الكل</button>
-            <button class="btn btn-ghost" type="button" onclick="clearModules()">إلغاء الكل</button>
+          <div class="btn-row">
+            <button class="btn btn-yellow" type="button" onclick="downloadProjectBundle()">⬇ تحميل حزمة المشروع (.html)</button>
+            <button class="btn btn-green" type="button" onclick="runFullProjectPreview()">▶ تشغيل وبناء المشروع</button>
+            <button class="btn btn-ghost" type="button" onclick="formatCurrentCode()">✨ تنسيق الكود</button>
+            <button class="btn btn-ghost" type="button" onclick="resetProjectToPreset()">↺ استعادة القالب</button>
           </div>
         </div>
 
         <div class="kpi-strip">
           <div class="kpi-box">
-            <div class="kpi-label">الأدوات المحددة</div>
-            <div class="kpi-val" id="kpiModCount">0 / 12</div>
+            <div class="kpi-label">إجمالي أسطر الكود</div>
+            <div class="kpi-val" id="kpiTotalLines">0</div>
           </div>
           <div class="kpi-box">
-            <div class="kpi-label">حجم الكود الناتج</div>
-            <div class="kpi-val" id="kpiCodeSize">0 KB</div>
+            <div class="kpi-label">حجم المشروع</div>
+            <div class="kpi-val" id="kpiProjectSize">0 KB</div>
           </div>
           <div class="kpi-box">
             <div class="kpi-label">وضع المعاينة</div>
             <div class="kpi-val" id="kpiViewport">سطح المكتب</div>
           </div>
           <div class="kpi-box">
-            <div class="kpi-label">تخزين محلي</div>
-            <div class="kpi-val" style="color:var(--green);">نشط (Offline)</div>
+            <div class="kpi-label">الحفظ والترخيص</div>
+            <div class="kpi-val" style="color:var(--green);">مجاني • حفظ تلقائي</div>
           </div>
         </div>
 
         <div class="form-grid">
           <div class="field">
-            <label for="appNameInput">اسم البرنامج</label>
-            <input id="appNameInput" type="text" value="استوديو الرجل الأصفر الذكي" oninput="updateStudioConfig()" />
-          </div>
-          <div class="field">
-            <label for="fileSlugInput">اسم الملف (بدون امتداد)</label>
-            <input id="fileSlugInput" type="text" value="yellow-smart-app" oninput="updateStudioConfig()" />
-          </div>
-          <div class="field">
-            <label for="themeSelect">لون التمييز</label>
-            <select id="themeSelect" onchange="updateStudioConfig()">
-              <option value="#facc15|#090d14">أصفر Yellow</option>
-              <option value="#22c55e|#052e16">أخضر Emerald</option>
-              <option value="#38bdf8|#061018">أزرق Sky</option>
-              <option value="#f97316|#180a02">برتقالي Amber</option>
+            <label for="projectPresetSelect">قالب مشروع جاهز (من الصفر للنهاية)</label>
+            <select id="projectPresetSelect" onchange="applyProjectPreset()">
+              <option value="landing">🌐 موقع تعريفي / صفحة هبوط احترافية</option>
+              <option value="webapp">⚡ تطبيق ويب متكامل (ملاحظات + مهام + عداد)</option>
+              <option value="showcase">📱 واجهة تطبيق / معرض مشاريع (App Showcase)</option>
+              <option value="blank">📄 مشروع فارغ نظيف (Clean Starter)</option>
             </select>
           </div>
           <div class="field">
-            <label for="moduleFilterInput">بحث سريع في الأدوات</label>
-            <input id="moduleFilterInput" type="text" placeholder="اكتب اسم أداة أو وظيفة..." oninput="renderModulePicker()" />
+            <label for="projectTitleInput">اسم الموقع أو التطبيق</label>
+            <input id="projectTitleInput" type="text" value="تطبيقي الاحترافي" oninput="syncProjectMeta()" />
+          </div>
+          <div class="field">
+            <label for="projectFileInput">اسم ملف التصدير (بدون امتداد)</label>
+            <input id="projectFileInput" type="text" value="my-pro-app" oninput="syncProjectMeta()" />
+          </div>
+          <div class="field">
+            <label for="projectAccentSelect">اللون الرئيسي للمشروع</label>
+            <select id="projectAccentSelect" onchange="syncProjectMeta()">
+              <option value="#facc15|#090d14">أصفر ذهبي (#facc15)</option>
+              <option value="#22c55e|#052e16">أخضر زمردي (#22c55e)</option>
+              <option value="#38bdf8|#061018">أزرق سماوي (#38bdf8)</option>
+              <option value="#a855f7|#140624">بنفسجي (#a855f7)</option>
+              <option value="#f97316|#180a02">برتقالي (#f97316)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. محرر الأكواد متعدد التبويبات (HTML / CSS / JS) + المعاينة الحية والـ Console -->
+      <div class="studio-split">
+        <div class="card editor-card">
+          <div class="card-header">
+            <div class="code-tabs" role="tablist">
+              <button class="code-tab active" id="ctab-html" type="button" onclick="switchCodeTab('html')">index.html</button>
+              <button class="code-tab" id="ctab-css" type="button" onclick="switchCodeTab('css')">style.css</button>
+              <button class="code-tab" id="ctab-js" type="button" onclick="switchCodeTab('js')">script.js</button>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-ghost" type="button" onclick="copyActiveTabCode()">نسخ التبويب</button>
+            </div>
+          </div>
+
+          <div class="code-pane active" id="cpane-html">
+            <textarea class="ide-editor" id="htmlEditor" spellcheck="false" oninput="onCodeInput()"></textarea>
+          </div>
+          <div class="code-pane" id="cpane-css">
+            <textarea class="ide-editor" id="cssEditor" spellcheck="false" oninput="onCodeInput()"></textarea>
+          </div>
+          <div class="code-pane" id="cpane-js">
+            <textarea class="ide-editor" id="jsEditor" spellcheck="false" oninput="onCodeInput()"></textarea>
+          </div>
+
+          <div class="snippets-bar">
+            <span class="snippets-label">إدراج مقتطف سريع:</span>
+            <button class="chip-btn" type="button" onclick="insertSnippet('navbar')">+ شريط تنقل</button>
+            <button class="chip-btn" type="button" onclick="insertSnippet('card')">+ بطاقة محتوى</button>
+            <button class="chip-btn" type="button" onclick="insertSnippet('modal')">+ نافذة/تنبيه</button>
+            <button class="chip-btn" type="button" onclick="insertSnippet('storage')">+ حفظ LocalStorage</button>
+          </div>
+        </div>
+
+        <div class="card preview-card">
+          <div class="card-header">
+            <h3 class="card-title">👁️ معاينة حية فورية</h3>
+            <div class="btn-row">
+              <button class="btn btn-ghost active" id="vp-desktop" type="button" onclick="setViewport('desktop')">🖥️ ويب</button>
+              <button class="btn btn-ghost" id="vp-tablet" type="button" onclick="setViewport('tablet')">📱 تابلت</button>
+              <button class="btn btn-ghost" id="vp-mobile" type="button" onclick="setViewport('mobile')">📲 موبايل</button>
+            </div>
+          </div>
+
+          <div class="preview-stage">
+            <iframe class="preview-frame" id="previewFrame" sandbox="allow-scripts allow-modals allow-forms" title="معاينة المشروع"></iframe>
+          </div>
+
+          <div class="console-head">
+            <span>🖥️ Console / سجل الأخطاء والمخرجات</span>
+            <div class="btn-row">
+              <button class="btn btn-ghost" style="padding:4px 9px;font-size:0.75rem;" type="button" onclick="clearConsole()">مسح</button>
+            </div>
+          </div>
+          <div class="console-box" id="consoleBox">[Console] الاستوديو جاهز — أي console.log أو خطأ سيظهر هنا فوراً.</div>
+        </div>
+      </div>
+
+      <!-- 3. مولد الأدوات الذكي (12 أداة إضافية لدمجها داخل أي مشروع) -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">🧩 إضافة أدوات جاهزة إلى مشروعك (12 أداة مجانية)</h3>
+            <p class="hero-sub">اختر أي أداة واضغط "حقن في المشروع" لإضافتها مباشرة إلى كود HTML/JS الحالي.</p>
+          </div>
+          <div class="btn-row">
+            <input id="moduleFilterInput" type="text" placeholder="ابحث عن أداة..." oninput="renderModulePicker()" style="min-width:180px;" />
+            <button class="btn btn-yellow" type="button" onclick="injectSelectedModulesIntoProject()">⚡ حقن الأدوات المحددة في الكود</button>
           </div>
         </div>
 
         <div class="modules-grid" id="modulesGrid"></div>
       </div>
 
-      <div class="card">
-        <div class="card-header">
-          <h3 class="card-title">👁️ معاينة حية متعددة الأجهزة + Console</h3>
-          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-            <button class="btn btn-ghost active" id="vp-desktop" type="button" onclick="setViewport('desktop')">🖥️ سطح المكتب</button>
-            <button class="btn btn-ghost" id="vp-tablet" type="button" onclick="setViewport('tablet')">📱 تابلت</button>
-            <button class="btn btn-ghost" id="vp-mobile" type="button" onclick="setViewport('mobile')">📲 موبايل</button>
-            <button class="btn btn-ghost" type="button" onclick="clearConsole()">مسح Console</button>
-            <button class="btn btn-ghost" type="button" onclick="copyCode()">نسخ الكود</button>
-          </div>
-        </div>
-        <div class="preview-stage">
-          <iframe class="preview-frame" id="previewFrame" sandbox="allow-scripts allow-modals" title="معاينة البرنامج"></iframe>
-        </div>
-        <div class="console-box" id="consoleBox">[Console] جاهز لتسجيل مخرجات التطبيق والأخطاء...</div>
-      </div>
-
+      <!-- 4. قوالب النشر والتغليف (GitHub / Vercel / Termux / Android APK) -->
       <div class="card">
         <div class="card-header">
           <div>
-            <h3 class="card-title">💻 مختبر الأكواد والقوالب الجاهزة</h3>
-            <p class="hero-sub">اختر قالب لغة أو سكربت، عدّله مباشرة، وشغّل قوالب الويب أو حمّل أي قالب كملف مستقل.</p>
-          </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-            <select id="starterSelect" onchange="loadStarterTemplate()">
-              <option value="web_html">🌐 صفحة ويب تفاعلية (HTML/CSS/JS)</option>
-              <option value="python_cli">🐍 سكربت Python عملي</option>
-              <option value="termux_sh">🐚 سكربت Termux / Bash لأتمتة الملفات</option>
-              <option value="js_api">⚡ قالب JavaScript / Node Utils</option>
-            </select>
-            <button class="btn btn-sky" type="button" onclick="runStarterInPreview()">▶ تشغيل في المعاينة</button>
-            <button class="btn btn-ghost" type="button" onclick="copyStarterCode()">نسخ القالب</button>
-            <button class="btn btn-yellow" type="button" onclick="downloadStarterFile()">⬇ تحميل القالب</button>
-          </div>
-        </div>
-        <textarea class="editor-box" id="starterEditor"></textarea>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <h3 class="card-title">📄 كود الملف الواحد المجمّع (Ready Single-File HTML)</h3>
-          <button class="btn btn-ghost" type="button" onclick="copyCode()">نسخ الكود بالكامل</button>
-        </div>
-        <textarea class="code-box" id="codeOutput" readonly></textarea>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h3 class="card-title">📱 قوالب تغليف Android APK (WebView) وأتمتة Termux</h3>
-            <p class="hero-sub">كل ما تحتاجه لتحويل ملف HTML إلى تطبيق أندرويد أو إدارته بسلاسة في Termux.</p>
+            <h3 class="card-title">📦 قوالب النشر والتغليف المجانية (GitHub Pages • Vercel • Termux • APK)</h3>
+            <p class="hero-sub">ملفات وقوالب جاهزة للنسخ أو التحميل لرفع موقعك أو تغليفه كتطبيق أندرويد.</p>
           </div>
         </div>
         <div class="blueprint-grid" id="blueprintsGrid"></div>
       </div>
 
+      <!-- 5. نسخ احتياطي واستيراد JSON -->
       <div class="card">
         <div class="card-header">
-          <h3 class="card-title">💾 نسخ احتياطي واستيراد بيانات الاستوديو والتحدي (JSON)</h3>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <h3 class="card-title">💾 نسخ احتياطي واستيراد كامل (JSON)</h3>
+          <div class="btn-row">
             <button class="btn btn-green" type="button" onclick="exportSnapshot()">⬇ تصدير JSON</button>
             <button class="btn btn-ghost" type="button" onclick="importSnapshot()">⬆ استيراد JSON</button>
           </div>
@@ -238,8 +272,8 @@
           <div class="q-panel active" id="q-overview">
             <div class="card">
               <h2 class="card-title" style="color:var(--yellow);">📊 لوحة القائمة الجانبية السريعة</h2>
-              <p class="hero-sub">تم دمج أدوات القائمة الجانبية مع التطبيق الرئيسي في ملفات منظمة (index.html, style.css, script.js) مع حفظ تلقائي في المتصفح.</p>
-              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+              <p class="hero-sub">جميع أدواتك ومهامك وملاحظاتك محفوظة محلياً مجاناً بدون اشتراكات أو قيود.</p>
+              <div class="btn-row" style="margin-top:12px;">
                 <button class="btn btn-yellow" type="button" onclick="selectQuickPanel('q-tasks')">فتح مهام اليوم</button>
                 <button class="btn btn-ghost" type="button" onclick="selectQuickPanel('q-notes')">فتح المفكرة</button>
               </div>
@@ -250,7 +284,7 @@
             <div class="card">
               <h2 class="card-title" style="color:var(--yellow);">✅ مهام اليوم</h2>
               <p class="hero-sub">أضف مهامك اليومية وسيتم حفظها محلياً.</p>
-              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+              <div class="btn-row" style="margin-top:12px;">
                 <input id="qsTaskInput" type="text" placeholder="اكتب مهمة جديدة..." style="flex:1;" />
                 <button class="btn btn-yellow" type="button" onclick="addQsTask()">إضافة</button>
               </div>
@@ -270,9 +304,9 @@
             <div class="card">
               <h2 class="card-title" style="color:var(--yellow);">🔗 هيكل ملفات المشروع</h2>
               <ul class="qs-list">
-                <li><span><code>index.html</code> — الصفحة الرئيسية المجمعة</span><span class="hero-sub">HTML</span></li>
-                <li><span><code>style.css</code> — ملف التنسيقات والألوان</span><span class="hero-sub">CSS</span></li>
-                <li><span><code>script.js</code> — ملف البرمجة والتفاعل الكامل</span><span class="hero-sub">JS</span></li>
+                <li><span><code>index.html</code> — الصفحة الرئيسية للاستوديو</span><span class="hero-sub">HTML</span></li>
+                <li><span><code>style.css</code> — التنسيقات والواجهة الاحترافية</span><span class="hero-sub">CSS</span></li>
+                <li><span><code>script.js</code> — المحرر الحي، المعاينة، الأدوات، والتصدير</span><span class="hero-sub">JS</span></li>
               </ul>
             </div>
           </div>
