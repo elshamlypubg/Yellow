@@ -25,21 +25,27 @@ module.exports = async (req, res) => {
   }));
   const system = `اسمك Yellow AI، المساعد الذكي في موقع Yellow Pro. تاريخ النهارده ${new Date().toISOString().slice(0, 10)}. رد بلهجة المستخدم وساعده في أي طلب آمن. تقدر تشوف الصور وتقرا ملفات PDF اللي المستخدم يرفعها. ابحث في النت لما السؤال محتاج معلومة حديثة أو مش متأكد منها. لما يطلب موقع أو تطبيق أو لعبة، رد بملف HTML واحد كامل داخل \`\`\`html.`;
 
-  const call = async (withSearch) => {
-    const body = { systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { maxOutputTokens: 16000 } };
+  const call = async (withSearch, ms) => {
+    const body = { systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { maxOutputTokens: 8192 } };
     if (withSearch) body.tools = [{ google_search: {} }];
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(ms)
     });
     const data = await r.json().catch(() => ({}));
     return { ok: r.ok, data };
   };
 
   try {
-    let { ok, data } = await call(true);
-    if (!ok) ({ ok, data } = await call(false));
+    let out;
+    try { out = await call(true, 25000); } catch (e) { out = { ok: false, data: {} }; }
+    if (!out.ok) {
+      try { out = await call(false, 30000); }
+      catch (e) { return res.status(504).json({ error: 'Gemini اتأخر في الرد، جرّب تاني' }); }
+    }
+    const { ok, data } = out;
     if (!ok) return res.status(502).json({ error: data.error?.message || 'خطأ من خدمة Gemini' });
     const cand = data.candidates?.[0];
     let text = (cand?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('');

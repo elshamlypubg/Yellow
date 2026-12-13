@@ -284,14 +284,15 @@ async function send() {
   ctrl = new AbortController();
   try {
     const r = await fetch('/api/chat', { method: 'POST', signal: ctrl.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: payload, code }) });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || 'حصل خطأ');
+    const raw = await r.text(); let d;
+    try { d = JSON.parse(raw); } catch (e) { throw new Error('السيرفر رجّع خطأ ' + r.status + ': ' + raw.replace(/\s+/g, ' ').slice(0, 140)); }
+    if (!r.ok) throw new Error(d.error || 'حصل خطأ ' + r.status);
     chat = [...chat, { role: 'assistant', content: d.text }];
     save('yp_ya_code', code); status(''); render(); speak(d.text);
   } catch (e) {
     chat = chat.slice(0, -1); // شيل رسالة المستخدم الفاشلة وارجعها للخانة
     $('#yaAsk').value = typed; grow();
-    status(e.name === 'AbortError' ? 'اتوقف' : e instanceof SyntaxError ? 'السيرفر ما ردش، اتأكد إن api/chat.js مرفوع' : e.message);
+    status(e.name === 'AbortError' ? 'اتوقف' : e.name === 'TypeError' ? 'مفيش اتصال بالسيرفر، اتأكد من النت' : e.message);
     render();
   }
   setBusy(false); ctrl = null;
@@ -339,4 +340,38 @@ $('#yaVoice').onchange = e => { save('yp_ya_voice', e.target.checked ? '1' : '0'
 $('#yaTalk').onchange = e => { if (e.target.checked) { $('#yaVoice').checked = true; startMic(); } else { stopSpeak(); if (listening) rec?.stop(); } };
 
 render();
+
+/* ---------- آخر تحديث للموقع (جنب التاريخ) ---------- */
+(async () => {
+  try {
+    const r = await fetch('/version.json?' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const d = new Date((await r.json()).t);
+    if (isNaN(d)) return;
+    const tz = 'Africa/Cairo';
+    const time = new Intl.DateTimeFormat('ar-EG', { timeZone: tz, hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true }).format(d);
+    const ymd = x => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(x);
+    let label = 'آخر تحديث: ' + time;
+    if (ymd(d) !== ymd(new Date())) label = 'آخر تحديث: ' + new Intl.DateTimeFormat('ar-EG', { timeZone: tz, day: 'numeric', month: 'numeric' }).format(d) + ' ' + time;
+    const re = /^\s*\d{1,2}\/\d{1,2}\/\d{4}\s*$/;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let hit = null;
+    while (walker.nextNode()) {
+      const n = walker.currentNode;
+      if (re.test(n.nodeValue) && n.parentElement && !n.parentElement.closest('#view-yellow-ai')) { hit = n.parentElement; break; }
+    }
+    if (!hit) return;
+    let pill = hit;
+    for (let e = hit, i = 0; e && e !== document.body && i < 4; e = e.parentElement, i++) {
+      if (parseFloat(getComputedStyle(e).borderTopWidth) > 0) { pill = e; break; }
+    }
+    const tag = pill.cloneNode(false);
+    tag.removeAttribute('id');
+    tag.id = 'ypLastUpdate';
+    tag.textContent = label;
+    tag.style.marginInlineStart = '8px';
+    pill.after(tag);
+    setInterval(() => { if (tag.textContent !== label) tag.textContent = label; }, 2000);
+  } catch (e) {}
+})();
 })();
