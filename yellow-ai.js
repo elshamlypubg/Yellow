@@ -23,7 +23,11 @@ function render() {
     box.append(el('strong', m.role === 'user' ? 'انت' : 'Yellow AI'));
     m.content.split('```').forEach((part, i) => {
       if (!part.trim()) return;
-      if (i % 2 === 0) { const p = el('p', part.trim()); p.style.whiteSpace = 'pre-wrap'; box.append(p); return; }
+      if (i % 2 === 0) { const p = el('p'); p.style.whiteSpace = 'pre-wrap'; p.style.overflowWrap = 'anywhere';
+      part.trim().split(/(https?:\/\/\S+)/).forEach((piece, j) => {
+        if (j % 2 === 0) return p.append(piece);
+        const link = el('a', piece); link.href = piece; link.target = '_blank'; link.rel = 'noopener'; p.append(link);
+      }); box.append(p); return; }
       const lang = part.split('\n')[0].trim(), codeText = part.slice(part.indexOf('\n') + 1);
       const pre = el('pre', codeText);
       pre.dir = 'ltr'; pre.style.cssText = 'overflow:auto;max-height:240px;background:#0006;padding:10px';
@@ -60,7 +64,7 @@ $('#yaNew').onclick = () => { if (!chat.length || confirm('تمسح المحاد
 function speak(text) {
   if (!window.speechSynthesis || !$('#yaVoice').checked) return;
   speechSynthesis.cancel();
-  const clean = text.replace(/```[\s\S]*?```/g, ' الكود ظاهر على الشاشة. ').replace(/[*#`]/g, '');
+  const clean = text.replace(/```[\s\S]*?```/g, ' الكود ظاهر على الشاشة. ').replace(/https?:\/\/\S+/g, '').replace(/[*#`]/g, '');
   (clean.match(/[\s\S]{1,180}(\s|$)|[\s\S]{1,180}/g) || []).forEach(part => {
     const u = new SpeechSynthesisUtterance(part); u.lang = 'ar-EG'; speechSynthesis.speak(u);
   });
