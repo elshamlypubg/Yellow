@@ -109,14 +109,6 @@
             <div class="kpi-val" id="kpiTotalLines">0</div>
           </div>
           <div class="kpi-box">
-            <div class="kpi-label">قاعدة الوحدات المدمجة</div>
-            <div class="kpi-val">23,000 وحدة</div>
-          </div>
-          <div class="kpi-box">
-            <div class="kpi-label">حجم المشروع المفكك</div>
-            <div class="kpi-val" id="kpiUltraSize">~12.5 MB</div>
-          </div>
-          <div class="kpi-box">
             <div class="kpi-label">الأقسام الفرعية</div>
             <div class="kpi-val" style="color:var(--green);">5 أقسام حية</div>
           </div>
@@ -381,7 +373,7 @@
 
       <!-- مختبر المطورين + الكتالوج + النشر + النسخ الاحتياطي -->
       <div class="card">
-        <h3 class="card-title">🧪 مختبر JSON و Regex وكتالوج 23,000 وحدة</h3>
+        <h3 class="card-title">🧪 مختبر JSON و Regex</h3>
         <div class="lab-grid" style="margin-top:10px;">
           <div class="lab-panel">
             <h4>{ } منسق JSON</h4>
@@ -401,12 +393,6 @@
             </div>
             <textarea id="labRegexText" class="mini-code" oninput="labRunRegex()">Yellow_Pro_v6 shadow_arch 2026</textarea>
             <pre id="labRegexOut" class="mini-out">المطابقات...</pre>
-          </div>
-
-          <div class="lab-panel">
-            <h4>📚 بحث الكتالوج (23,000 وحدة)</h4>
-            <input id="vaultQueryInput" type="text" placeholder="ابحث (Games, AI, Termux, Web)..." style="width:100%;margin-bottom:8px;" oninput="searchVaultCatalog()" />
-            <pre id="vaultResultsOut" class="mini-out">اكتب كلمة للبحث...</pre>
           </div>
         </div>
       </div>
@@ -507,5 +493,6 @@
   <div class="toast" id="toast"></div>
   <script src="script.js"></script>
   <script src="builder.js"></script>
+  <script src="ai.js"></script>
 </body>
 </html>
