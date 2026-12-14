@@ -222,11 +222,18 @@
     [80, 250, 600, 1100, 1800, 2600].forEach(function (t) { setTimeout(sweep, t); });
 
     /* سكرول / ريسايز / لفّ الموبايل */
-    var ticking = false;
+    var ticking = false, lastSweep = 0, twTimer = 0;
     function onViewportChange() {
       if (ticking) return;
       ticking = true;
-      requestAnimationFrame(function () { ticking = false; sweep(); parallax(); progress(); headerGlow(); scanTW(); particles(); });
+      requestAnimationFrame(function () {
+        ticking = false;
+        progress(); headerGlow(); parallax();
+        var now = Date.now();
+        if (now - lastSweep > 160) { lastSweep = now; sweep(); particles(); }
+        clearTimeout(twTimer);
+        twTimer = setTimeout(scanTW, 320);
+      });
     }
     window.addEventListener('scroll', onViewportChange, { passive: true });
     /* capture: يلتقط السكرول جوه أي حاوية (بانل بـ overflow) مش بس سكرول الصفحة */
@@ -335,29 +342,26 @@
       var on = doc.querySelector('.yp-st-tab.on, .yp-tools-cats button.on, .yp-t-tabs button.on');
       if (!on || !on.parentElement) return;
       var box = on.parentElement;
+      /* سكرول أفقي جوه الشريط بس — مش scrollIntoView (اللي كان بيسحب الصفحة) */
       var r = on.getBoundingClientRect();
       var b = box.getBoundingClientRect();
-      if (r.width && (r.left < b.left + 2 || r.right > b.right - 2)) {
-        try { on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
-      }
+      if (!r.width || !b.width) return;
+      if (r.left < b.left + 4) box.scrollLeft -= (b.left + 4 - r.left);
+      else if (r.right > b.right - 4) box.scrollLeft += (r.right - b.right + 4);
     }
     doc.addEventListener('click', function (ev) {
       var t = ev.target;
       if (!t || !t.closest) return;
       var el = t.closest(TAB_SEL);
       if (!el) return;
-      setTimeout(function () {
-        try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
-        keepActiveVisible();
-      }, 40);
+      setTimeout(keepActiveVisible, 40);
     }, true);
 
     /* ------------------------------------------------------ مراقبة الصفحة */
     var scan = debounce(function () {
       sweep();
       scanCounters();
-      keepActiveVisible();
-    }, 70);
+    }, 90);
 
     if ('MutationObserver' in window) {
       var mo = new MutationObserver(function (muts) {
@@ -367,6 +371,8 @@
           var t = mu.target;
           var el = t && t.nodeType === 1 ? t : (t && t.parentElement);
           if (el && el.closest && el.closest('[data-yp-anim]')) continue;  /* حركة العدّاد */
+          if (mu.type === 'attributes' && mu.attributeName === 'class' && el && el.classList &&
+              (el.classList.contains('yp-reveal') || el.classList.contains('yp-tilt'))) continue;
           relevant = true;
           /* تعليم فوري للعناصر الجديدة قبل أول رسم (مفيش وميض) */
           if (mu.type === 'childList' && mu.addedNodes && mu.addedNodes.length) {
