@@ -3785,7 +3785,9 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
     fav: 'yp_lib_favorites_v1',
     dl: 'yp_lib_downloads_v1',
     user: 'yp_auth_user_v1',
-    users: 'yp_auth_users_v1'
+    users: 'yp_auth_users_v1',
+    groups: 'yp_sb_groups_v1',
+    hist: 'yp_lib_history_v1'
   };
 
   const esc = s => String(s == null ? '' : s)
@@ -3857,6 +3859,32 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
 .yp-sb-item .ico{font-size:16px}
 .yp-sb-item .badge{margin-inline-start:auto;font-size:10.5px;background:#ffffff1f;padding:2px 7px;border-radius:999px}
 .yp-sb-item.on .badge{background:#00000022}
+.yp-sb-item .lbl{flex:1;text-align:start}
+.yp-sb-item .chev{font-size:10px;opacity:.7}
+.yp-sb-where{padding:8px 14px;font-size:11.5px;font-weight:800;color:#ffd75e;background:#ffffff0a;border-bottom:1px solid #ffffff12}
+.yp-sb-group{display:flex;flex-direction:column}
+.yp-sb-sub{display:none;flex-direction:column;gap:2px;padding:3px 4px 7px;margin-inline-start:16px;border-inline-start:1px solid #ffffff1f}
+.yp-sb-sub.on{display:flex}
+.yp-sb-subitem{display:flex;align-items:center;gap:7px;background:transparent;border:0;color:#c9d3e0;font:inherit;font-size:12.5px;
+  padding:8px 10px;border-radius:8px;text-align:start;cursor:pointer;width:100%}
+.yp-sb-subitem:hover{background:#ffffff10;color:#fff}
+.yp-sb-subitem.on{background:#f5b30126;color:#ffd75e;font-weight:800}
+.yp-lib-grid.list{grid-template-columns:1fr}
+.yp-lib-grid.list .yp-proj{flex-direction:row}
+.yp-lib-grid.list .yp-proj-thumb{width:126px;height:126px;flex:0 0 126px;border-inline-end:1px solid #00000014}
+.yp-lib-grid.list .yp-proj-body{padding:8px 10px}
+.yp-lib-grid.list .yp-proj-name{font-size:13px}
+.yp-view-toggle{display:flex;border:1px solid #00000026;border-radius:10px;overflow:hidden;flex:0 0 auto}
+.yp-view-toggle button{border:0;background:transparent;color:inherit;padding:9px 11px;font-size:12.5px;cursor:pointer}
+.yp-view-toggle button.on{background:var(--yp-lib-acc);color:#151515;font-weight:800}
+.yp-lib-bar select.yp-sort-sel{flex:0 1 148px}
+.yp-acc-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.yp-acc-li{display:flex;gap:10px;align-items:center;border:1px solid #00000022;border-radius:12px;padding:9px 10px;background:#00000006}
+.yp-acc-li .nm{font-size:13px;font-weight:800}
+.yp-acc-li .mt{font-size:11px;opacity:.65;margin-top:2px}
+.yp-acc-li .acts{margin-inline-start:auto;display:flex;gap:5px;flex-wrap:wrap}
+.yp-acc-li button{border:1px solid #00000026;background:#00000008;color:inherit;border-radius:8px;padding:6px 9px;font-size:11.5px;cursor:pointer}
+.yp-acc-li button.acc{background:var(--yp-lib-acc);color:#151515;border-color:transparent;font-weight:800}
 .yp-sb-foot{padding:10px 14px 14px;border-top:1px solid #ffffff12;font-size:11px;opacity:.6;line-height:1.6}
 .yp-sb-foot a{color:#f5b301}
 
@@ -3934,13 +3962,88 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
   /* ------------------------------------------------------------------------
      القائمة الجانبية + الأقسام الجديدة
      ------------------------------------------------------------------------ */
-  const NAV = [
-    { id: 'home', label: 'الرئيسية', icon: '🏠', target: 'challenge' },
-    { id: 'library', label: 'المشاريع الجاهزة', icon: '📦', target: 'library' },
-    { id: 'programming', label: 'البرمجة', icon: '🛠️', target: 'programming' },
-    { id: 'challenge', label: 'تحدي الرجل الأصفر', icon: '🏆', target: 'challenge' },
-    { id: 'account', label: 'حسابي', icon: '👤', target: 'account' }
+  const GROUPS = [
+    { id: 'home', label: 'الرئيسية', icon: '🏠', target: 'challenge', kind: 'single' },
+    {
+      id: 'library', label: 'المشاريع الجاهزة', icon: '📦', target: 'library', kind: 'group',
+      items: [
+        { key: 'all', label: 'الكل' },
+        { key: 'fav', label: 'المفضلة', icon: '♥' },
+        { key: 'top', label: 'الأكثر تحميلاً' },
+        { key: 'search', label: 'بحث' }
+      ]
+    },
+    {
+      id: 'programming', label: 'البرمجة', icon: '🛠️', target: 'programming', kind: 'group',
+      items: [
+        { key: 'ui', label: 'الواجهة' },
+        { key: 'style', label: 'الستايل' },
+        { key: 'anim', label: 'الأنيميشن' },
+        { key: 'pay', label: 'المدفوعات' },
+        { key: 'html', label: 'HTML' },
+        { key: 'js', label: 'JavaScript' },
+        { key: 'preview', label: 'المعاينة' }
+      ]
+    },
+    { id: 'challenge', label: 'تحدي الرجل الأصفر', icon: '🏆', target: 'challenge', kind: 'single' },
+    {
+      id: 'account', label: 'حسابي', icon: '👤', target: 'account', kind: 'group',
+      items: [
+        { key: 'login', label: 'دخول' },
+        { key: 'fav', label: 'مفضلتي' },
+        { key: 'dl', label: 'تحميلاتي' }
+      ]
+    }
   ];
+
+  const STUDIO_TAB_LABEL = { ui: 'الواجهة', style: 'الستايل', anim: 'الأنيميشن', pay: 'المدفوعات', html: 'HTML', js: 'JavaScript', preview: 'المعاينة' };
+  const LIB_VIEW_LABEL = { all: 'الكل', fav: 'المفضلة', top: 'الأكثر تحميلاً', search: 'بحث' };
+  const ACC_VIEW_LABEL = { auth: 'دخول', fav: 'مفضلتي', dl: 'تحميلاتي' };
+
+  const here = { section: 'challenge', sub: '' };
+  let openGroups = readJson(LS.groups, null);
+  if (!openGroups || typeof openGroups !== 'object') openGroups = { library: false, programming: false, account: false };
+  const saveGroups = () => writeJson(LS.groups, openGroups);
+
+  function renderSidebarNav() {
+    const nav = doc.getElementById('yp-sb-nav');
+    if (!nav) return;
+    nav.innerHTML = GROUPS.map(g => {
+      const isGroup = g.kind === 'group';
+      const open = !!openGroups[g.id];
+      const on = here.section === g.target;
+      const subs = isGroup ? `<div class="yp-sb-sub${open ? ' on' : ''}" data-subof="${g.id}">
+        ${g.items.map(it => `<button class="yp-sb-subitem${on && here.sub === it.key ? ' on' : ''}" type="button"
+            data-sub="${g.id}:${it.key}">${it.icon ? '<span>' + it.icon + '</span>' : ''}<span>${it.label}</span></button>`).join('')}
+      </div>` : '';
+      return `<div class="yp-sb-group${open ? ' open' : ''}">
+        <button class="yp-sb-item${on ? ' on' : ''}" type="button" data-nav="${g.target}" data-group="${isGroup ? g.id : ''}"
+          aria-expanded="${isGroup ? (open ? 'true' : 'false') : ''}">
+          <span class="ico">${g.icon}</span><span class="lbl">${g.label}</span>
+          ${isGroup ? '<span class="chev">' + (open ? '▾' : '▸') + '</span>' : ''}
+          ${g.id === 'library' ? '<span class="badge">' + PROJECTS.length + '</span>' : ''}
+          ${g.id === 'account' ? '<span class="badge" id="yp-sb-acc">دخول</span>' : ''}
+        </button>
+        ${subs}
+      </div>`;
+    }).join('');
+    refreshAccountBadge();
+    const active = nav.querySelector('.yp-sb-item.on, .yp-sb-subitem.on');
+    if (active && nav.scrollHeight > nav.clientHeight + 4) {
+      try { active.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    }
+  }
+
+  function renderWhere() {
+    const el = doc.getElementById('yp-sb-where');
+    if (!el) return;
+    const g = GROUPS.filter(x => x.target === here.section)[0] || GROUPS[0];
+    let label = g.label;
+    const maps = { programming: STUDIO_TAB_LABEL, library: LIB_VIEW_LABEL, account: ACC_VIEW_LABEL };
+    if (here.sub && maps[here.section] && maps[here.section][here.sub]) label += ' › ' + maps[here.section][here.sub];
+    el.textContent = label;
+    el.setAttribute('data-sec', here.section);
+  }
 
   function mountChrome() {
     const style = doc.createElement('style');
@@ -3992,13 +4095,8 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
           </div>
           <button class="yp-sb-x" type="button" id="yp-sb-close" aria-label="إغلاق">✕</button>
         </div>
-        <nav class="yp-sb-nav">
-          ${NAV.map(n => `<button class="yp-sb-item" type="button" data-nav="${n.target}" data-key="${n.id}">
-            <span class="ico">${n.icon}</span><span>${n.label}</span>
-            ${n.id === 'library' ? '<span class="badge">14</span>' : ''}
-            ${n.id === 'account' ? '<span class="badge" id="yp-sb-acc">دخول</span>' : ''}
-          </button>`).join('')}
-        </nav>
+        <div class="yp-sb-where" id="yp-sb-where">الرئيسية</div>
+        <nav class="yp-sb-nav" id="yp-sb-nav"></nav>
         <div class="yp-sb-foot">
           كل الأقسام بتشتغل من غير إنترنت، والحساب بيتحفظ على جهازك في الوضع التجريبي.<br />
           <a href="#yp-lib-root" data-nav="library">افتح مكتبة المشاريع →</a>
@@ -4031,10 +4129,9 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
       const first = doc.querySelector('.view-section');
       if (first) first.classList.add('active');
     }
-    doc.querySelectorAll('.yp-sb-item').forEach(b => {
-      const t = b.getAttribute('data-nav');
-      b.classList.toggle('on', t === name);
-    });
+    here.section = name;
+    renderSidebarNav();
+    renderWhere();
     const navTabs = doc.querySelectorAll('.nav-tab');
     navTabs.forEach(t => t.classList.remove('active'));
     const map = { programming: 'tab-programming', challenge: 'tab-challenge', 'sidebar-tools': 'tab-sidebar-tools' };
@@ -4153,12 +4250,22 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
   /* ------------------------------------------------------------------------
      حالة المكتبة
      ------------------------------------------------------------------------ */
-  const libState = { q: '', type: 'all', pal: 'all', lang: 'all', favOnly: false };
+  const libState = { q: '', type: 'all', pal: 'all', lang: 'all', favOnly: false, sort: 'new', view: 'grid' };
+  (function restoreLibPrefs() {
+    const p = readJson('yp_lib_prefs_v1', null);
+    if (p && typeof p === 'object') {
+      if (p.view === 'list' || p.view === 'grid') libState.view = p.view;
+      if (['new', 'top', 'name'].indexOf(p.sort) >= 0) libState.sort = p.sort;
+    }
+  })();
+  const saveLibPrefs = () => writeJson('yp_lib_prefs_v1', { view: libState.view, sort: libState.sort });
   const buildCache = new Map();
   let favorites = readJson(LS.fav, []);
   let counters = readJson(LS.dl, {});
   if (!Array.isArray(favorites)) favorites = [];
   if (typeof counters !== 'object' || !counters) counters = {};
+  let hist = readJson(LS.hist, []);
+  if (!Array.isArray(hist)) hist = [];
 
   function builtFor(p) {
     if (buildCache.has(p.id)) return buildCache.get(p.id);
@@ -4195,6 +4302,17 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
       const hay = [p.name, p.en, p.tagline, p.taglineEn, p.keywords, TYPE_LABEL[p.type], TPL_LABEL[p.template], PAL_LABEL[p.palette]]
         .join(' ').toLowerCase();
       return hay.indexOf(q) >= 0;
+    }).sort((a, b) => {
+      if (libState.sort === 'top') {
+        const d = (counters[b.id] || 0) - (counters[a.id] || 0);
+        if (d !== 0) return d;
+      }
+      if (libState.sort === 'name') return String(a.name).localeCompare(String(b.name), 'ar');
+      if (libState.sort === 'new' && libState.sort !== 'name') {
+        const ia = PROJECTS.indexOf(a), ib = PROJECTS.indexOf(b);
+        return ia - ib;
+      }
+      return 0;
     });
   }
 
@@ -4249,11 +4367,20 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
       <option value="ar" ${libState.lang === 'ar' ? 'selected' : ''}>عربي</option>
       <option value="en" ${libState.lang === 'en' ? 'selected' : ''}>English</option>
     </select>
-    <button class="yp-lib-btn ${libState.favOnly ? 'on' : ''}" type="button" id="yp-lib-fav">❤️ المفضلة (${favorites.length})</button>
+    <select id="yp-lib-sort" class="yp-sort-sel" aria-label="ترتيب">
+      <option value="new" ${libState.sort === 'new' ? 'selected' : ''}>الأحدث</option>
+      <option value="top" ${libState.sort === 'top' ? 'selected' : ''}>الأكثر تحميلاً</option>
+      <option value="name" ${libState.sort === 'name' ? 'selected' : ''}>الاسم</option>
+    </select>
+    <button class="yp-lib-btn ${libState.favOnly ? 'on' : ''}" type="button" id="yp-lib-fav">♥ المفضلة (${favorites.length})</button>
+    <div class="yp-view-toggle" role="group" aria-label="طريقة العرض">
+      <button type="button" data-view="grid" class="${libState.view === 'grid' ? 'on' : ''}" title="عرض شبكة">شبكة</button>
+      <button type="button" data-view="list" class="${libState.view === 'list' ? 'on' : ''}" title="عرض قائمة">قائمة</button>
+    </div>
     <button class="yp-lib-btn" type="button" id="yp-lib-reset">↺ إلغاء الفلاتر</button>
   </div>
   <p class="yp-lib-count">${list.length} من ${PROJECTS.length} مشروع${libState.favOnly ? ' — المفضلة بس' : ''}${libState.q ? ' — بحث: "' + esc(libState.q) + '"' : ''}</p>
-  <div class="yp-lib-grid" id="yp-lib-grid">
+  <div class="yp-lib-grid${libState.view === 'list' ? ' list' : ''}" id="yp-lib-grid">
     ${list.length ? list.map(cardHtml).join('') : '<div class="yp-empty">مفيش نتايج مطابقة — جرّب كلمة تانية أو الغِ الفلاتر.</div>'}
   </div>
 </div>`;
@@ -4324,6 +4451,7 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
     const grid = doc.getElementById('yp-lib-grid');
     if (!grid) return;
     const list = filteredProjects();
+    grid.className = 'yp-lib-grid' + (libState.view === 'list' ? ' list' : '');
     grid.innerHTML = list.length ? list.map(cardHtml).join('')
       : '<div class="yp-empty">مفيش نتايج مطابقة — جرّب كلمة تانية أو الغِ الفلاتر.</div>';
     const count = doc.querySelector('.yp-lib-count');
@@ -4397,6 +4525,8 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
       toast('تم تنزيل ' + p.name + ' (ملف واحد)');
     }
     bumpDownload(p.id);
+    hist.push({ id: p.id, at: Date.now() });
+    writeJson(LS.hist, hist.slice(-200));
     const card = doc.querySelector('[data-proj="' + p.id + '"] .yp-proj-meta');
     if (card) {
       const spans = card.querySelectorAll('span');
@@ -4413,6 +4543,60 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
     S.render();
     activateSection('programming');
     toast('تم فتح "' + p.name + '" في الاستوديو — عدّل عليه واحفظه باسمك');
+  }
+
+  /* ------------------------------------------------------------------------
+     القائمة الجانبية: مجموعات وعناصر فرعية
+     ------------------------------------------------------------------------ */
+  function closeIfMobile() {
+    if (window.innerWidth <= 820) openSidebar(false);
+  }
+
+  function handleGroup(target, groupId) {
+    if (groupId) {
+      openGroups[groupId] = !openGroups[groupId];
+      saveGroups();
+    }
+    activateSection(target);
+    if (target === 'library') renderLibrary();
+    if (target === 'account') renderAccount();
+    renderSidebarNav();
+    renderWhere();
+  }
+
+  function handleSub(compound) {
+    const parts = String(compound).split(':');
+    const gid = parts[0], key = parts[1];
+    openGroups[gid] = true;
+    saveGroups();
+    here.sub = key;
+
+    if (gid === 'programming') {
+      activateSection('programming');
+      try { if (window.YP_STUDIO && window.YP_STUDIO.tab) window.YP_STUDIO.tab(key); } catch (e) {}
+      const card = doc.querySelector('.yp-st');
+      if (card) setTimeout(() => card.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60);
+    } else if (gid === 'library') {
+      if (key === 'all') { libState.favOnly = false; libState.q = ''; libState.type = 'all'; libState.pal = 'all'; libState.lang = 'all'; libState.sort = 'new'; }
+      if (key === 'fav') { libState.favOnly = true; }
+      if (key === 'top') { libState.favOnly = false; libState.sort = 'top'; }
+      if (key === 'search') { libState.favOnly = false; }
+      activateSection('library');
+      renderLibrary();
+      if (key === 'search') {
+        setTimeout(() => {
+          const q = doc.getElementById('yp-lib-q');
+          if (q) { q.focus(); q.select(); q.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+        }, 150);
+      }
+    } else if (gid === 'account') {
+      accView = (key === 'login') ? 'auth' : key;
+      activateSection('account');
+      renderAccount();
+    }
+    renderSidebarNav();
+    renderWhere();
+    closeIfMobile();
   }
 
   /* ------------------------------------------------------------------------
@@ -4435,6 +4619,7 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
       if (el.id === 'yp-lib-type') { libState.type = el.value; updateGrid(); }
       if (el.id === 'yp-lib-pal') { libState.pal = el.value; updateGrid(); }
       if (el.id === 'yp-lib-lang') { libState.lang = el.value; updateGrid(); }
+      if (el.id === 'yp-lib-sort') { libState.sort = el.value; saveLibPrefs(); updateGrid(); }
     });
 
     doc.addEventListener('click', e => {
@@ -4491,17 +4676,21 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
       if (t.id === 'yp-prev-modal' || t.closest('#yp-prev-x')) { closePreview(); return; }
 
       /* القائمة الجانبية */
-      if (t.closest('#yp-sb-fab')) { openSidebar(true); return; }
+      if (t.closest('#yp-sb-fab')) { renderSidebarNav(); renderWhere(); openSidebar(true); return; }
       if (t.closest('#yp-sb-close') || t.id === 'yp-sb-scrim') { openSidebar(false); return; }
-      const nav = t.closest('[data-nav]');
-      if (nav) {
-        const target = nav.getAttribute('data-nav');
-        openSidebar(false);
-        activateSection(target);
-        if (target === 'library') renderLibrary();
-        if (target === 'account') renderAccount();
+      const viewBtn = t.closest('[data-view]');
+      if (viewBtn) {
+        libState.view = viewBtn.getAttribute('data-view');
+        saveLibPrefs();
+        const g = doc.getElementById('yp-lib-grid');
+        if (g) g.className = 'yp-lib-grid' + (libState.view === 'list' ? ' list' : '');
+        doc.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.getAttribute('data-view') === libState.view));
         return;
       }
+      const subBtn = t.closest('[data-sub]');
+      if (subBtn) { handleSub(subBtn.getAttribute('data-sub')); return; }
+      const nav = t.closest('[data-nav]');
+      if (nav) { handleGroup(nav.getAttribute('data-nav'), nav.getAttribute('data-group')); return; }
     });
 
     doc.addEventListener('keydown', e => {
@@ -4587,7 +4776,7 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
     }
   }
 
-  function accountHtml() {
+  function accountAuthHtml() {
     if (auth.user) {
       const verified = !!auth.user.verified;
       return `
@@ -4634,6 +4823,78 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
   <p class="yp-acc-msg ${auth.msgKind}" id="yp-acc-msg">${esc(auth.msg)}</p>
   <p class="yp-acc-msg" style="opacity:.6">بالضغط على الزرار أنت موافق إن الحساب يتحفظ على الجهاز ده في الوضع التجريبي.</p>
 </div>`;
+  }
+
+  /* ---------------- مفضلتي / تحميلاتي ---------------- */
+  let accView = 'auth';
+
+  function fmtAt(ts) {
+    if (!ts) return '—';
+    try { return new Date(ts).toISOString().slice(0, 16).replace('T', ' '); } catch (e) { return '—'; }
+  }
+
+  function accTabsHtml() {
+    const tabs = [['auth', auth.user ? 'حسابي' : 'دخول'], ['fav', 'مفضلتي'], ['dl', 'تحميلاتي']];
+    return `<div class="yp-acc-tabs">
+      ${tabs.map(t => `<button type="button" data-accview="${t[0]}" class="${accView === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}
+    </div>`;
+  }
+
+  function favListHtml() {
+    const list = PROJECTS.filter(p => isFav(p.id));
+    if (!list.length) {
+      return `<div class="yp-acc-card"><p class="yp-acc-msg">مفيش مشاريع في المفضلة لسه — افتح المشاريع الجاهزة واضغط القلب ♥ على اللي يعجبك.</p>
+        <button class="yp-acc-btn" type="button" data-golib="1" style="margin-top:8px">افتح المشاريع الجاهزة</button></div>`;
+    }
+    return `<div class="yp-acc-list">${list.map(p => `<div class="yp-acc-li">
+      <span class="yp-swatch" style="background:${PAL_HEX[p.palette]};width:12px;height:12px"></span>
+      <div><div class="nm">${esc(p.name)}</div><div class="mt">${esc(TYPE_LABEL[p.type] || '')} • ${esc(PAL_LABEL[p.palette])} • ${p.lang === 'en' ? 'English' : 'عربي'}</div></div>
+      <div class="acts">
+        <button type="button" data-preview="${p.id}">معاينة</button>
+        <button type="button" class="acc" data-dl-quick="${p.id}">⬇ تحميل</button>
+        <button type="button" data-fav="${p.id}">إزالة</button>
+      </div>
+    </div>`).join('')}</div>`;
+  }
+
+  function dlListHtml() {
+    const ids = Object.keys(counters).filter(id => (counters[id] || 0) > 0);
+    const lastAt = {};
+    hist.forEach(h => { if (h && h.id) lastAt[h.id] = Math.max(lastAt[h.id] || 0, h.at || 0); });
+    const rows = ids.map(id => ({ p: PROJECTS.filter(x => x.id === id)[0], n: counters[id] }))
+      .filter(r => r.p)
+      .sort((a, b) => b.n - a.n);
+    const total = rows.reduce((s, r) => s + r.n, 0);
+    if (!rows.length) {
+      return `<div class="yp-acc-card"><p class="yp-acc-msg">مفيش تحميلات لسه — كل مشروع تنزّله بيتسجل هنا بعدد المرات وتاريخ آخر تحميل.</p>
+        <button class="yp-acc-btn" type="button" data-golib="1" style="margin-top:8px">افتح المشاريع الجاهزة</button></div>`;
+    }
+    return `<p class="lead">${rows.length} مشروع • ${total} تحميل إجمالي</p>
+    <div class="yp-acc-list">${rows.map(r => `<div class="yp-acc-li">
+      <span class="yp-swatch" style="background:${PAL_HEX[r.p.palette]};width:12px;height:12px"></span>
+      <div><div class="nm">${esc(r.p.name)}</div><div class="mt">${r.n} تحميل • آخر مرة: ${fmtAt(lastAt[r.p.id])}</div></div>
+      <div class="acts">
+        <button type="button" data-preview="${r.p.id}">معاينة</button>
+        <button type="button" class="acc" data-dl-quick="${r.p.id}">⬇ تنزيل تاني</button>
+      </div>
+    </div>`).join('')}</div>`;
+  }
+
+  function accountHtml() {
+    if (accView === 'fav') {
+      return `<h2>♥ مفضلتي</h2>
+        <p class="lead">المشاريع اللي حطيت عليها قلب — محفوظة على الجهاز ده.</p>
+        ${accTabsHtml()}
+        ${favListHtml()}`;
+    }
+    if (accView === 'dl') {
+      return `<h2>⬇ تحميلاتي</h2>
+        <p class="lead">كل مشروع نزّلته، بعدد المرات وتاريخ آخر تحميل.</p>
+        ${accTabsHtml()}
+        ${dlListHtml()}`;
+    }
+    const body = accountAuthHtml();
+    return body.replace('</p>', '</p>' + accTabsHtml());
   }
 
   function renderAccount() {
@@ -4782,6 +5043,28 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
     doc.addEventListener('click', e => {
       const t = e.target;
       if (!t || !t.closest) return;
+      const av = t.closest('[data-accview]');
+      if (av) {
+        accView = av.getAttribute('data-accview');
+        renderAccount();
+        renderWhere();
+        return;
+      }
+      if (t.closest('[data-golib]')) { activateSection('library'); renderLibrary(); return; }
+      const qd = t.closest('[data-dl-quick]');
+      if (qd) {
+        const p = PROJECTS.filter(x => x.id === qd.getAttribute('data-dl-quick'))[0];
+        if (p) downloadProject(p, 'html');
+        return;
+      }
+      const rmFav = t.closest('[data-fav]');
+      const accRoot = doc.getElementById('yp-acc-root');
+      if (rmFav && accRoot && accRoot.contains(rmFav)) {
+        toggleFav(rmFav.getAttribute('data-fav'));
+        renderAccount();
+        toast('اتشال من المفضلة');
+        return;
+      }
       const tab = t.closest('[data-acctab]');
       if (tab) {
         auth.tab = tab.getAttribute('data-acctab');
@@ -4805,6 +5088,8 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
      ------------------------------------------------------------------------ */
   function boot() {
     mountChrome();
+    renderSidebarNav();
+    renderWhere();
     restoreSession();
     renderLibrary();
     renderAccount();
@@ -4815,10 +5100,9 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
     /* لو الصفحة فتحت على قسم تاني، بنعلّم القائمة الجانبية عليه */
     const active = doc.querySelector('.view-section.active');
     if (active && active.id) {
-      const name = active.id.replace('view-', '');
-      doc.querySelectorAll('.yp-sb-item').forEach(b => {
-        b.classList.toggle('on', b.getAttribute('data-nav') === name);
-      });
+      here.section = active.id.replace('view-', '');
+      renderSidebarNav();
+      renderWhere();
     }
 
     if (auth.mode === 'firebase') {
@@ -4847,7 +5131,15 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
     submitAccount: submitAccount,
     signOut: signOut,
     open: name => { activateSection(name); if (name === 'library') renderLibrary(); if (name === 'account') renderAccount(); },
-    sidebar: openSidebar
+    sidebar: openSidebar,
+    sub: handleSub,
+    groups: () => Object.assign({}, openGroups),
+    where: () => ({ section: here.section, sub: here.sub }),
+    nav: () => GROUPS.map(g => ({ id: g.id, label: g.label, kind: g.kind, items: (g.items || []).map(i => i.key) })),
+    accView: v => { if (v) { accView = v; renderAccount(); } return accView; },
+    libState: libState,
+    history: () => hist.slice(),
+    renderSidebar: () => { renderSidebarNav(); renderWhere(); }
   };
 
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot);
