@@ -42,7 +42,11 @@
     '.yp-out .big b',
     '.tot-row.big',
     '.yp-kpi b',
-    '.yp-res-num'
+    '.yp-res-num',
+    '.score-num',
+    '#streakText',
+    '#pctText',
+    '#recordedText'
   ].join(',');
 
   var TAB_SEL = '.yp-st-tab, .yp-sb-item, .yp-sb-subitem, .yp-sb-cathead, .yp-tools-cats button, .yp-t-tabs button';
@@ -68,8 +72,14 @@
     var n = parseFloat(v);
     return isFinite(n) ? n : d;
   }
+  /* --yp-stagger قيمتها calc() في الـCSS، وparseFloat على "calc(..." بيرجّع NaN
+     فكانت بترجع صفر والتأخير ماكانش بيشتغل. بنحسبها من الشدة لو الرقم مش صريح. */
   function staggerMs() {
-    return num(window.getComputedStyle(root).getPropertyValue('--yp-stagger'), 0);
+    var raw = window.getComputedStyle(root).getPropertyValue('--yp-stagger');
+    var n = parseFloat(raw);
+    if (isFinite(n)) return n;
+    var i = num(window.getComputedStyle(root).getPropertyValue('--yp-intensity'), 0);
+    return 8 + 45 * i;
   }
   function debounce(fn, ms) {
     var t = 0;
@@ -189,11 +199,26 @@
       }
     }, { rootMargin: '0px 0px -6% 0px', threshold: 0 }) : null;
 
+    /* ترتيب العنصر وسط أخواته اللي بتظهر — عشان الـstagger يبدأ من 0 في كل
+       قسم/صف لوحده، مش من ترتيب الصفحة كلها */
+    function siblingIndex(el) {
+      var p = el.parentElement;
+      if (!p) return 0;
+      var n = 0, c = p.firstElementChild;
+      while (c && c !== el) {
+        if (c.matches && c.matches(REVEAL_SEL)) n++;
+        c = c.nextElementSibling;
+      }
+      return n;
+    }
     function mark(el, i) {
       if (el.classList.contains('yp-reveal')) return false;
       el.classList.add('yp-reveal');
       var st = staggerMs();
-      if (st > 0) el.style.setProperty('--yp-delay', (i % 6) * st + 'ms');
+      if (st > 0) {
+        var idx = Math.min(siblingIndex(el), 8);
+        el.style.setProperty('--yp-delay', Math.round(idx * st) + 'ms');
+      }
       if (io) io.observe(el);
       return true;
     }
@@ -331,7 +356,14 @@
           var mm = txt.match(RE_NUM);
           if (mm) {
             var v0 = parseFloat(toLatinDigits(mm[0]).replace(/,/g, ''));
-            if (isFinite(v0)) lastByKey[key] = v0;
+            if (isFinite(v0)) {
+              lastByKey[key] = v0;
+              /* أول مرة الرقم يبان: بيطلع من صفر للرقم الحقيقي (مش بيقفز) */
+              if (v0 !== 0 && !REDUCED && isShown(el) && inView(el)) {
+                lastByKey[key] = 0;
+                animateCounter(el);
+              }
+            }
           }
         }
       }
@@ -361,6 +393,8 @@
     var scan = debounce(function () {
       sweep();
       scanCounters();
+      collectPar();
+      parallax();
     }, 90);
 
     if ('MutationObserver' in window) {
@@ -423,7 +457,7 @@
     var TILT_SEL = '.yp-tool-card,.yp-lib-card,.yp-proj-card,.yp-st-sec,.yp-vb';
     var PAR_SEL = '.hero-banner,.yp-st-head,#yp-vb .vb-h,.yp-sb-head';
     var d3 = { on: false, live: false };
-    var tiltEl = null, armed = false, parEls = [];
+    var tiltEl = null, armed = false, parEls = [], parImgs = [], parCleared = false;
     var pt = { x: 0, y: 0, el: null, dirty: false };
 
     function ensureSpec(el) {
@@ -491,19 +525,40 @@
       armed = false;
       if (tiltEl) { resetTilt(tiltEl); tiltEl = null; }
     }
+    var PAR_IMG_SEL = '.hero-banner img,.yp-st-thumb img,.vb-img,.yp-reveal img,.yp-proj-card img,.yp-lib-card img';
     function collectPar() {
       parEls = Array.prototype.slice.call(doc.querySelectorAll(PAR_SEL));
       for (var i = 0; i < parEls.length; i++) parEls[i].classList.add('yp-par');
+      parImgs = Array.prototype.slice.call(doc.querySelectorAll(PAR_IMG_SEL));
+      for (var j = 0; j < parImgs.length; j++) parImgs[j].classList.add('yp-par-img');
+      parCleared = false;
     }
+    function parClear() {
+      var i;
+      for (i = 0; i < parEls.length; i++) parEls[i].style.setProperty('--yp-par-y', '0px');
+      for (i = 0; i < parImgs.length; i++) parImgs[i].style.setProperty('--yp-par-y', '0px');
+      parCleared = true;
+    }
+    /* بارالاكس على 3px..11px بس، وبس للعناصر اللي في الشاشة.
+       transform بس — مفيش أي تغيير في الارتفاع أو موضع السكرول. */
     function parallax() {
-      if (!d3.live || !parEls.length) return;
+      if (!motionOn()) { if (!parCleared) parClear(); return; }
+      parCleared = false;
       var vh = window.innerHeight || 800;
-      for (var i = 0; i < parEls.length; i++) {
-        var el = parEls[i];
-        var r = el.getBoundingClientRect();
+      var i, el, r, k;
+      for (i = 0; i < parEls.length; i++) {
+        el = parEls[i];
+        r = el.getBoundingClientRect();
         if (r.bottom < -120 || r.top > vh + 120) continue;
-        var k = Math.max(-1, Math.min(1, (r.top + r.height / 2 - vh / 2) / vh));
+        k = Math.max(-1, Math.min(1, (r.top + r.height / 2 - vh / 2) / vh));
         el.style.setProperty('--yp-par-y', (k * -7).toFixed(2) + 'px');
+      }
+      for (i = 0; i < parImgs.length; i++) {
+        el = parImgs[i];
+        r = el.getBoundingClientRect();
+        if (r.bottom < -120 || r.top > vh + 120) continue;
+        k = Math.max(-1, Math.min(1, (r.top + r.height / 2 - vh / 2) / vh));
+        el.style.setProperty('--yp-par-y', (k * -11).toFixed(2) + 'px');
       }
     }
     function set3D(v) {
@@ -673,25 +728,50 @@
     }
 
     /* ------------------------------------------ B3 عنوان بيتكتب مرة واحدة */
-    var TW_SEL = '.yp-st-title,#yp-vb h2,.yp-sb-title,.hero-title';
+    var TW_SEL = '.yp-st-title,#yp-vb h2,.yp-sb-title,.hero-title,.view-section .card-title,#yp-tools-root > h2';
     var twDone = [];
+    var twQueue = [], twBusy = false;
     function typewrite(el) {
       if (!el || twDone.indexOf(el) > -1) return;
+      /* نص صافي بس — أي عنصر جواه عناصر تانية بنسيبه زي ما هو */
+      if (el.children && el.children.length) { twDone.push(el); return; }
       var full = (el.textContent || '').trim();
-      if (!full || full.length > 64) return;
+      if (!full || full.length > 64) { twDone.push(el); return; }
       twDone.push(el);
-      if (!d3.live || REDUCED || slowDev) return;
+      if (!motionOn()) return;
+      twQueue.push(el);
+      twRun();
+    }
+    /* واحد ورا التاني — عشان مايبقاش فيه ١٠ مؤقتات بيحصلوا في نفس اللحظة */
+    function twRun() {
+      if (twBusy || !twQueue.length) return;
+      var el = twQueue.shift();
+      if (!el || !el.getClientRects().length || !motionOn()) { if (twQueue.length) setTimeout(twRun, 80); return; }
+      var chars = Array.from ? Array.from((el.textContent || '').trim()) : (el.textContent || '').trim().split('');
+      var full = chars.join('');
+      if (!full) return;
+      twBusy = true;
+      var finished = false;
       el.innerHTML = '<span style="visibility:hidden">' + full.replace(/[&<>]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]); }) + '</span>' +
         '<span style="position:absolute;inset-inline-start:0;top:0">' + '</span>';
       var live = el.lastChild;
       el.style.position = 'relative';
       var i = 0;
+      function done() {
+        if (finished) return;
+        finished = true;
+        clearInterval(iv);
+        el.textContent = full;
+        el.style.position = '';
+        twBusy = false;
+        setTimeout(twRun, 70);
+      }
       var iv = setInterval(function () {
         i++;
-        live.textContent = full.slice(0, i);
-        if (i >= full.length) { clearInterval(iv); el.textContent = full; el.style.position = ''; }
-      }, 16);
-      setTimeout(function () { if (i < full.length) { clearInterval(iv); el.textContent = full; } }, 2200);
+        live.textContent = chars.slice(0, i).join('');
+        if (i >= chars.length) done();
+      }, 14);
+      setTimeout(done, 2400);
     }
     function scanTW() {
       if (!API.available || REDUCED) return;
@@ -769,6 +849,165 @@
     API.tw = { scan: scanTW, force: function (el) { typewrite(el); }, count: function () { return twDone.length; } };
     setTimeout(function () { progress(); headerGlow(); particles(); scanTW(); }, 400);
     setTimeout(function () { scanTW(); }, 1400);
+
+
+    /* ==================================================================
+       الحزمة الثانية — الثمانية اللي المستخدم وافق عليهم
+       ------------------------------------------------------------------
+       (1) stagger  (2) parallax  (3) عدّادات  (4) آلة كاتبة
+       (5) أزرار مغناطيسية  (6) شريط متحرك  (7) تبديل ناعم  (8) فواصل SVG
+       قواعد صارمة: transform/opacity بس • IntersectionObserver
+       صفر scrollTo / scrollIntoView / scroll-behavior / تغيير ارتفاع.
+       ================================================================== */
+    function motionOn() { return API.available && !REDUCED && slowDev !== true; }
+
+    /* ------------------------------------------ (6) الشريط المتحرك */
+    function buildMarquee() {
+      var head = doc.querySelector('.yp-st-head');
+      if (!head || head.querySelector('.yp-marquee')) return false;
+      var items = ['80 أداة جاهزة', 'بدون إنترنت', 'تصدير HTML', 'معاينة حية', 'سحب وإفلات', 'RTL كامل', 'حفظ تلقائي', 'قوالب جاهزة'];
+      var wrap = doc.createElement('div');
+      wrap.className = 'yp-marquee';
+      wrap.setAttribute('aria-hidden', 'true');
+      var track = doc.createElement('div');
+      track.className = 'yp-marquee-track';
+      for (var pass = 0; pass < 2; pass++) {
+        for (var i = 0; i < items.length; i++) {
+          var sp = doc.createElement('span');
+          sp.className = 'yp-marquee-item';
+          sp.textContent = items[i];
+          track.appendChild(sp);
+        }
+      }
+      wrap.appendChild(track);
+      head.appendChild(wrap);
+      return true;
+    }
+
+    /* --------------------------------------- (8) فواصل SVG بتترسم */
+    var divIO = IO_OK ? new IntersectionObserver(function (entries) {
+      for (var i = 0; i < entries.length; i++) {
+        if (entries[i].isIntersecting) {
+          entries[i].target.classList.add('in');
+          divIO.unobserve(entries[i].target);
+        }
+      }
+    }, { rootMargin: '0px 0px -4% 0px', threshold: 0 }) : null;
+    var dividers = [];
+    function makeDivider() {
+      var d = doc.createElement('div');
+      d.className = 'yp-divider';
+      d.setAttribute('aria-hidden', 'true');
+      d.innerHTML = '<svg viewBox="0 0 300 16" preserveAspectRatio="none" focusable="false">' +
+        '<path class="yp-divider-line" d="M0 8 H132" />' +
+        '<path class="yp-divider-diamond" d="M150 3 L155 8 L150 13 L145 8 Z" />' +
+        '<path class="yp-divider-line" d="M168 8 H300" />' +
+        '</svg>';
+      dividers.push(d);
+      if (divIO) divIO.observe(d);
+      return d;
+    }
+    function buildDividers() {
+      var secs = doc.querySelectorAll('.view-section');
+      var n = 0;
+      for (var s = 0; s < secs.length; s++) {
+        var kids = Array.prototype.slice.call(secs[s].children);
+        var seen = false;
+        for (var i = 0; i < kids.length; i++) {
+          var k = kids[i];
+          if (!k.classList) continue;
+          if (!k.classList.contains('card') && !k.classList.contains('subhub-panel')) continue;
+          if (!seen) { seen = true; continue; }
+          secs[s].insertBefore(makeDivider(), k);
+          n++;
+        }
+      }
+      return n;
+    }
+
+    /* ---------------------------------------- (5) أزرار مغناطيسية */
+    var MAG_SEL = '.btn,.yp-st-btn,.yp-t-btn,.nav-tab,.yp-st-chip,.yp-tools-cats button,.yp-t-tabs button';
+    var magEl = null, magArm = false, magRaf = false, magX = 0, magY = 0;
+    function magRelease() {
+      if (magEl) {
+        magEl.classList.remove('yp-mag');
+        magEl.style.removeProperty('--yp-mx');
+        magEl.style.removeProperty('--yp-my');
+      }
+      magEl = null;
+    }
+    function magApply() {
+      magRaf = false;
+      if (!magEl) return;
+      if (!motionOn()) { magRelease(); return; }
+      var r = magEl.getBoundingClientRect();
+      if (!r.width) { magRelease(); return; }
+      var dx = magX - (r.left + r.width / 2);
+      var dy = magY - (r.top + r.height / 2);
+      var R = Math.max(r.width, r.height) * 0.6 + 26;
+      var dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist > R) { magRelease(); return; }
+      var k = 1 - dist / R;
+      var mx = Math.max(-7, Math.min(7, dx * 0.28)) * k;
+      var my = Math.max(-7, Math.min(7, dy * 0.28)) * k;
+      magEl.style.setProperty('--yp-mx', mx.toFixed(1) + 'px');
+      magEl.style.setProperty('--yp-my', my.toFixed(1) + 'px');
+    }
+    doc.addEventListener('pointermove', function (e) {
+      if (!motionOn()) return;
+      if (e.pointerType !== 'mouse' && !magArm) return;
+      var t = e.target;
+      var el = t && t.closest ? t.closest(MAG_SEL) : null;
+      if (!el) { if (magEl) magRelease(); return; }
+      if (el !== magEl) { magRelease(); magEl = el; el.classList.add('yp-mag'); }
+      magX = e.clientX; magY = e.clientY;
+      if (!magRaf) { magRaf = true; requestAnimationFrame(magApply); }
+    }, { passive: true, capture: true });
+    doc.addEventListener('pointerdown', function () { magArm = true; }, { passive: true, capture: true });
+    doc.addEventListener('pointerup', function () { magArm = false; magRelease(); }, { passive: true, capture: true });
+    doc.addEventListener('pointercancel', function () { magArm = false; magRelease(); }, { passive: true, capture: true });
+
+    /* ---------------------------------------- (7) تبديل ناعم */
+    function swapIn(el) {
+      if (!el || !motionOn()) return;
+      el.classList.remove('yp-swap');
+      void el.offsetWidth;
+      el.classList.add('yp-swap');
+      setTimeout(function () { if (el) el.classList.remove('yp-swap'); }, 340);
+    }
+    doc.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var hit = t.closest('[data-tcat],[data-tab],.yp-sb-item,.yp-sb-subitem');
+      if (!hit) return;
+      var isStudioTab = !!t.closest('[data-tab],.yp-st-tab');
+      setTimeout(function () {
+        swapIn(doc.getElementById('yp-tools-list'));
+        if (isStudioTab) swapIn(doc.getElementById('yp-st-body'));
+      }, 0);
+    }, true);
+
+    /* -------------------------------------------------- تشغيل الحزمة */
+    buildMarquee();
+    buildDividers();
+    collectPar();
+    /* ضمان إن الفواصل بتترسم حتى لو الـIO اتأخر أو الصفحة كانت مخفية */
+    setInterval(function () {
+      if (!motionOn() || doc.hidden) return;
+      for (var i = 0; i < dividers.length; i++) {
+        var d = dividers[i];
+        if (!d.classList.contains('in') && isShown(d) && inView(d)) d.classList.add('in');
+      }
+    }, 1200);
+
+    API.anim2 = {
+      marquee: function () { return !!doc.querySelector('.yp-marquee'); },
+      dividers: function () { return dividers.length; },
+      magnets: function () { return doc.querySelectorAll('.yp-mag').length; },
+      typing: function () { return twBusy; },
+      swapped: function () { return doc.querySelectorAll('.yp-swap').length; },
+      on: motionOn
+    };
 
     API.animateCounter = animateCounter;
   }

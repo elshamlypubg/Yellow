@@ -731,3 +731,134 @@ html { overflow-x: clip; }
 @supports not (overflow: clip) {
   html { overflow-x: hidden; }
 }
+
+
+/* ==========================================================================
+   الحزمة الثانية — الأنيميشن الثمانية اللي المستخدم وافق عليهم
+   1) stagger  2) parallax  3) عدّادات  4) آلة كاتبة  5) أزرار مغناطيسية
+   6) شريط متحرك  7) تبديل ناعم  8) فواصل SVG بتترسم
+   كل حاجة transform/opacity بس — مفيش أي تغيير في ارتفاع أو موضع السكرول.
+   ========================================================================== */
+
+/* 1) stagger: التأخير جاي من --yp-delay (animations.js) — بيحرّك التوقيت بس */
+html.yp-anim .yp-reveal.in { animation-fill-mode: backwards; }
+
+/* 2) parallax: شغال برضه لو مفتاح الـ3D اتقفل — transform بس */
+html.yp-anim .yp-par { transform: translate3d(0, var(--yp-par-y, 0px), 0); }
+html.yp-anim .yp-par-img {
+  transform: translate3d(0, var(--yp-par-y, 0px), 0) scale(1.035);
+  will-change: transform;
+}
+
+/* 3) عدّادات: الرقم بياخد طبقة تسريع وهو بيعد بس */
+html.yp-anim .yp-counting { will-change: transform; }
+
+/* 5) أزرار مغناطيسية: الزرار بيتشد ناحية اللمس/الماوس بمقدار بسيط */
+html.yp-anim .yp-mag {
+  transform: translate3d(var(--yp-mx, 0px), var(--yp-my, 0px), 0) scale(var(--yp-ms, 1));
+  transition:
+    transform 130ms var(--yp-ease),
+    background-color var(--yp-dur-fast) var(--yp-ease),
+    border-color var(--yp-dur-fast) var(--yp-ease),
+    box-shadow var(--yp-dur-fast) var(--yp-ease),
+    color var(--yp-dur-fast) var(--yp-ease);
+}
+html.yp-anim .yp-mag:active { --yp-ms: var(--yp-press); }
+
+/* 6) شريط متحرك جوه هيدر الاستوديو */
+.yp-marquee {
+  flex: 1 0 100%;
+  position: relative;
+  height: 26px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1px solid #ffffff14;
+  background: #ffffff08;
+  direction: ltr;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%);
+}
+.yp-marquee-track {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  width: max-content;
+  height: 100%;
+  padding-inline: 11px;
+  animation: yp-marquee 30s linear infinite;
+}
+.yp-marquee-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: .72;
+  direction: rtl;
+  unicode-bidi: isolate;
+}
+.yp-marquee-item::after { content: "•"; color: #f5b301; opacity: .85; font-size: 10px; }
+@keyframes yp-marquee {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+
+/* 7) تبديل ناعم لما يختار أداة/تاب */
+html.yp-anim .yp-swap { animation: yp-swap-in 240ms var(--yp-ease) both; }
+@keyframes yp-swap-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 8) فواصل SVG بتترسم */
+.yp-divider {
+  display: block;
+  height: 16px;
+  margin: 2px 2px 6px;
+  color: #ffffff;
+  opacity: .3;
+  pointer-events: none;
+}
+.yp-divider svg { display: block; width: 100%; height: 16px; }
+.yp-divider path { fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; }
+.yp-divider .yp-divider-diamond {
+  fill: #f5b301;
+  stroke: none;
+  opacity: .9;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+html.yp-anim .yp-divider:not(.in) .yp-divider-line { stroke-dasharray: 240; stroke-dashoffset: 240; }
+html.yp-anim .yp-divider.in .yp-divider-line { stroke-dasharray: 240; stroke-dashoffset: 0; animation: yp-div-draw 700ms var(--yp-ease) both; }
+@keyframes yp-div-draw { from { stroke-dashoffset: 240; } to { stroke-dashoffset: 0; } }
+html.yp-anim .yp-divider:not(.in) .yp-divider-diamond { opacity: 0; transform: scale(.5); }
+html.yp-anim .yp-divider.in .yp-divider-diamond { animation: yp-div-gem 420ms 300ms var(--yp-ease) both; }
+@keyframes yp-div-gem {
+  from { opacity: 0; transform: scale(.5); }
+  to { opacity: .9; transform: none; }
+}
+
+/* جهاز بطيء: الشريط والأزرار المغناطيسية بيقفوا */
+.yp-lite .yp-marquee-track { animation: none !important; }
+html.yp-anim .yp-lite .yp-mag { transform: none !important; }
+
+/* تقليل الحركة: كل حاجة من الحزمة دي بتقف وبتظهر في حالتها النهائية */
+@media (prefers-reduced-motion: reduce) {
+  html.yp-anim .yp-mag { transform: none !important; }
+  html.yp-anim .yp-par,
+  html.yp-anim .yp-par-img { transform: none !important; }
+  .yp-marquee-track { animation: none !important; transform: none !important; }
+  html.yp-anim .yp-divider .yp-divider-line {
+    stroke-dasharray: none !important;
+    stroke-dashoffset: 0 !important;
+    animation: none !important;
+  }
+  html.yp-anim .yp-divider .yp-divider-diamond {
+    opacity: .9 !important;
+    transform: none !important;
+    animation: none !important;
+  }
+  html.yp-anim .yp-swap { animation: none !important; }
+}
