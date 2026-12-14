@@ -5,9 +5,9 @@
      مفيش أي عنصر بيتخبى ومفيش أي layout بيتغير (كل قواعد الإخفاء محتاجة
      كلاس .yp-anim على <html>، والكلاس ده بيتحط من animations.js بس).
    • الشدة كلها في متغير واحد:  --yp-intensity
-       0   = هادي جدًا / بريميوم (حركة بالكتير 40-90ms ومسافة صفر)
-       0.45 = خفيف
-       1   = واضح وملحوظ  ← الافتراضي الحالي
+       0.45 = هادي/احترافي ← الافتراضي (154-249ms، مسافة 8px، stagger 28ms)
+       0    = بدون حركة
+       1    = واضح (220-370ms، مسافة 15px)
      بيتغير من CSS:  :root{--yp-intensity:.45}
      أو من JS:       YP_MOTION.setIntensity(.45)
      أو من HTML:     <html data-yp-intensity="subtle">   (subtle / off / rich)
@@ -16,19 +16,28 @@
    ========================================================================== */
 
 :root {
-  --yp-intensity: 1;
+  /* الشدة: متغير واحد. .45 = هادي/احترافي (الافتراضي) • 0 = بدون حركة • 1 = واضح */
+  --yp-intensity: .45;
 
-  --yp-ease: cubic-bezier(.22, .61, .36, 1);
-  --yp-ease-out: cubic-bezier(.16, 1, .3, 1);
+  /* منحنى واحد ناعم، بدون ارتداد */
+  --yp-ease: cubic-bezier(.25, .8, .35, 1);
+  --yp-ease-out: cubic-bezier(.25, .8, .35, 1);
 
-  --yp-dur-fast: calc(90ms * var(--yp-intensity) + 40ms);
-  --yp-dur-mid: calc(170ms * var(--yp-intensity) + 60ms);
-  --yp-dur-slow: calc(280ms * var(--yp-intensity) + 90ms);
+  /* القيم عند .45: 154ms / 201ms / 249ms — وكلها بتكبر مع الشدة */
+  --yp-dur-fast: calc(100ms + 120ms * var(--yp-intensity));
+  --yp-dur-mid: calc(120ms + 180ms * var(--yp-intensity));
+  --yp-dur-slow: calc(150ms + 220ms * var(--yp-intensity));
 
-  --yp-stagger: calc(55ms * var(--yp-intensity));
-  --yp-dist: calc(22px * var(--yp-intensity));
-  --yp-lift: calc(-3px * var(--yp-intensity));
+  --yp-stagger: calc(8ms + 45ms * var(--yp-intensity));   /* .45 = 28ms */
+  --yp-dist: calc(2px + 13px * var(--yp-intensity));      /* .45 = 8px  */
+  --yp-lift: calc(-1px - 2px * var(--yp-intensity));      /* .45 = -1.9px */
   --yp-press: calc(1 - .015 * var(--yp-intensity));
+
+  /* حالة الاختيار: إطار متوهج موحّد (ثابت، مش أنيميشن) */
+  --yp-sel: #f5b301;
+  --yp-sel-glow: #f5b30159;
+  --yp-sel-gap: #0b0e14;
+
   --yp-ring: #f5b301;
   --yp-ring-w: 2px;
 }
@@ -172,9 +181,9 @@ html.yp-anim .yp-reveal.in {
   transition-duration: 60ms;
 }
 
-/* القلب بيتنبض لما يتضغط */
+/* ضغطة: تغيير لون/ارتفاع سريع بدل نبض */
 .yp-proj-heart:active,
-.yp-lib-heart:active { animation: yp-heart var(--yp-dur-mid) var(--yp-ease) both; }
+.yp-lib-heart:active { transform: scale(var(--yp-press)); background: #ffe9a8; }
 
 /* --------------------------------------------- التبويب النشط: خط بيطلع للآخر */
 .yp-st-tab { position: relative; }
@@ -208,7 +217,7 @@ html.yp-anim .yp-reveal.in {
 .yp-sb-item.open .chev { transform: rotate(90deg); }
 
 /* --------------------------------------------- الأرقام في نتايج الحاسبات */
-.yp-counting { animation: yp-count-pop var(--yp-dur-mid) var(--yp-ease) both; display: inline-block; }
+.yp-counting { display: inline-block; }
 [data-yp-anim] { font-variant-numeric: tabular-nums; }
 
 /* ------------------------------------------------------------- الحالات */
@@ -276,6 +285,36 @@ html.yp-anim .yp-reveal.in {
 .yp-st-toast.show,
 .yp-lib-toast.show {
   animation: yp-toast-in var(--yp-dur-fast) var(--yp-ease-out) both;
+}
+
+/* ======================================================= حالة الاختيار
+   إطار متوهج موحّد لكل عنصر متحدد في الموقع: تاب، شيب، كارت، عنصر قائمة
+   جانبية، نوع مشروع. ثابت (مش أنيميشن) وواضح من أول نظرة. */
+.yp-selected,
+.yp-st-tab.on,
+.yp-t-tabs button.on,
+.yp-tools-cats button.on,
+.yp-view-toggle button.on,
+.yp-sb-item.on,
+.yp-sb-subitem.on,
+.yp-sb-cathead.on,
+.yp-st-chip.on,
+.yp-st-pal.on,
+.yp-lib-chip.on,
+.yp-tool-card.on,
+.yp-tool-card.flash,
+.yp-lib-card.on,
+.yp-proj-card.on,
+.yp-vb-type.on,
+.yp-vb-item.on,
+.nav-tab.active {
+  border-color: var(--yp-sel) !important;
+  box-shadow:
+    0 0 0 1px var(--yp-sel-gap),
+    0 0 0 3px var(--yp-sel),
+    0 0 16px 4px var(--yp-sel-glow) !important;
+  position: relative;
+  z-index: 1;
 }
 
 /* --------------------------------------------------- تركيز واضح بالكيبورد */

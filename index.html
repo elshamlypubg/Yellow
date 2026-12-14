@@ -8401,6 +8401,901 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
       calc();
     }
   });
+/* ==========================================================================
+   المنشئ المرئي v2 — قسم كامل جوه #view-programming (additive)
+   بياخد مكان منشئ builder.js القديم: بيخفيه وبيعرض نسخة نضيفة مكانه.
+   ملف builder.js نفسه ما اتلمسش خالص.
+   • نوع المشروع بيغيّر بلوكات + باليت الألوان فورًا (من غير ريفريش)
+   • إضافة/اختيار/تعديل/ترتيب/حذف — كله شغال ومحفوظ
+   • معاينة حقيقية في iframe + تحميل الصفحة كملف واحد
+   ========================================================================== */
+(() => {
+  'use strict';
+
+  const doc = document;
+  const host = doc.getElementById('view-programming');
+  if (!host) return;
+
+  const KEY = 'yp_vb_v2';
+  const esc = s => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  const lines = t => String(t == null ? '' : t).split('\n').map(s => s.trim()).filter(Boolean);
+  const pairs = t => lines(t).map(l => {
+    const p = l.split('|');
+    return [p[0] || '', p[1] || ''];
+  });
+  const hex = v => (/^#[0-9a-f]{6}$/i.test(v) ? v : '#f5b301');
+
+  /* ---------------------------------------------------------------- البلوكات */
+  const KINDS = {
+    /* أساسيات */
+    title: { ar: 'عنوان', ic: '🅰️', d: { text: 'عنوان الصفحة' } },
+    text: { ar: 'نص', ic: '📝', d: { text: 'اكتب كلامك هنا' } },
+    button: { ar: 'زر', ic: '🔘', d: { text: 'اضغط هنا', msg: 'أهلاً بيك 👋' } },
+    image: { ar: 'صورة', ic: '🖼️', d: { text: '' } },
+    input: { ar: 'خانة كتابة', ic: '⌨️', d: { text: 'اكتب هنا' } },
+    card: { ar: 'كارت', ic: '🃏', d: { text: 'محتوى الكارت' } },
+
+    /* براند ملابس */
+    product: { ar: 'منتج', ic: '👕', d: { text: 'قميص كتان', price: '450' } },
+    sizes: { ar: 'مقاسات', ic: '📏', d: { text: 'S\nM\nL\nXL' } },
+    materials: { ar: 'خامات', ic: '🧵', d: { text: 'كتان 100% — مغسول مسبقًا\nبطانة قطن\nأزرار خشب' } },
+    swatches: { ar: 'ألوان', ic: '🎨', d: { text: '#f5b301\n#111827\n#e5e7eb' } },
+    cart: { ar: 'سلة', ic: '🛒', d: { text: 'قميص كتان|450\nبنطلون واسع|620' } },
+    compare: { ar: 'مقارنة', ic: '⚖️', d: { text: 'القطن|الكتان\nيتكرمش|لأ|شوية\nيتنفس|جيد|ممتاز' } },
+    exchange: { ar: 'سياسة استبدال', ic: '🔁', d: { text: 'استبدال خلال 14 يوم من الاستلام، المندوب بياخد القديم ويسلم الجديد في نفس الزيارة.' } },
+
+    /* مطعم */
+    dish: { ar: 'طبق', ic: '🍲', d: { text: 'كشري باللحمة', price: '85' } },
+    menu: { ar: 'منيو', ic: '📋', d: { text: 'كشري|85\nملوخية|70\nمسقعة|65' } },
+    reserve: { ar: 'حجز طاولة', ic: '📅', d: { text: 'اختار الميعاد وعدد الأفراد' } },
+    hours: { ar: 'ساعات العمل', ic: '🕒', d: { text: 'من 12 الظهر لـ 2 بالليل\nالجمعة من 2 العصر' } },
+    reviews: { ar: 'تقييمات', ic: '⭐', d: { text: '4.8 من 5 — 126 تقييم\nأحسن كشري في المنطقة' } },
+    offer: { ar: 'عرض', ic: '🔥', d: { text: 'خصم 20% على أول طلب' } },
+
+    /* متجر عام */
+    ship: { ar: 'شحن', ic: '🚚', d: { text: 'القاهرة والجيزة|35\nباقي المحافظات|55\nأكتر من 700 ج.م|مجانًا' } },
+    coupon: { ar: 'كوبون', ic: '🎟️', d: { text: 'WELCOME10' } },
+
+    /* بورتفوليو */
+    project: { ar: 'مشروع', ic: '📁', d: { text: 'هوية بصرية لمقهى|2024' } },
+    skills: { ar: 'مهارات', ic: '📊', d: { text: 'تصميم|90\nبرمجة|70\nموشن|60' } },
+    cert: { ar: 'شهادات', ic: '🏅', d: { text: 'شهادة UX — 2023\nشهادة Figma — 2024' } },
+    contact: { ar: 'تواصل', ic: '✉️', d: { text: 'hello@brand.com' } },
+
+    /* خدمة / حجز */
+    service: { ar: 'خدمة', ic: '🧰', d: { text: 'تصميم هوية كاملة', price: '1200' } },
+    package: { ar: 'باقة', ic: '📦', d: { text: 'الباقة الكاملة — موقع + هوية', price: '2400' } },
+    booking: { ar: 'حجز موعد', ic: '🗓️', d: { text: 'اختار اليوم والساعة' } },
+    faq: { ar: 'أسئلة شائعة', ic: '❓', d: { text: 'بتوصلوا إمتى؟|خلال 3 أيام عمل\nفي دفع عند الاستلام؟|أيوة' } },
+
+    /* مدونة */
+    post: { ar: 'مقال', ic: '📰', d: { text: 'أول مقال على المدونة|ملخص قصير للمقال' } },
+    cats: { ar: 'تصنيفات', ic: '🏷️', d: { text: 'تصميم\nكود\nأدوات' } },
+    subscribe: { ar: 'اشتراك', ic: '📮', d: { text: 'بريدك الإلكتروني' } },
+    comments: { ar: 'تعليقات', ic: '💬', d: { text: 'خلي أول تعليق ليك' } },
+
+    /* إضافي */
+    editor: { ar: 'محرر', ic: '🗒️', d: { text: 'ملاحظاتي' } },
+    keyboard: { ar: 'كيبورد', ic: '⌨️', d: { text: 'ابجدهوزحطي' } },
+    game: { ar: 'لعبة', ic: '🎯', d: { text: 'اضغط على الدائرة' } }
+  };
+
+  /* ------------------------------------------------------------ أنواع المشاريع */
+  const TYPES = {
+    brand: {
+      ar: 'براند ملابس', ic: '👕', bg: '#141118', acc: '#f5b301',
+      blocks: ['product', 'sizes', 'materials', 'swatches', 'cart', 'compare', 'exchange'],
+      starter: ['title', 'text', 'product', 'sizes', 'materials', 'swatches', 'cart', 'exchange', 'button']
+    },
+    restaurant: {
+      ar: 'مطعم', ic: '🍽️', bg: '#161011', acc: '#ff8a3d',
+      blocks: ['dish', 'menu', 'reserve', 'hours', 'reviews', 'offer'],
+      starter: ['title', 'text', 'offer', 'menu', 'dish', 'reserve', 'hours', 'reviews']
+    },
+    store: {
+      ar: 'متجر عام', ic: '🛍️', bg: '#0f1420', acc: '#38bdf8',
+      blocks: ['product', 'cart', 'ship', 'coupon', 'compare', 'reviews'],
+      starter: ['title', 'text', 'product', 'ship', 'coupon', 'cart', 'button']
+    },
+    portfolio: {
+      ar: 'بورتفوليو', ic: '🎨', bg: '#12101a', acc: '#a78bfa',
+      blocks: ['project', 'skills', 'cert', 'contact'],
+      starter: ['title', 'text', 'project', 'skills', 'cert', 'contact']
+    },
+    service: {
+      ar: 'خدمة / حجز', ic: '📅', bg: '#0f1714', acc: '#34d399',
+      blocks: ['service', 'package', 'booking', 'faq', 'contact'],
+      starter: ['title', 'text', 'service', 'package', 'booking', 'faq', 'contact']
+    },
+    blog: {
+      ar: 'مدونة', ic: '✍️', bg: '#151318', acc: '#f472b6',
+      blocks: ['post', 'cats', 'subscribe', 'comments'],
+      starter: ['title', 'text', 'post', 'cats', 'subscribe', 'comments']
+    }
+  };
+  const EXTRA = ['title', 'text', 'button', 'image', 'input', 'card', 'editor', 'keyboard', 'game'];
+  const PALETTE = ['#f5b301', '#38bdf8', '#34d399', '#a78bfa', '#f472b6', '#ff8a3d', '#e5e7eb'];
+
+  /* ------------------------------------------------------------------ الحالة */
+  let S = { type: 'brand', bg: '', acc: '', name: '', items: [], sel: '' };
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (v && v.type && TYPES[v.type] && Array.isArray(v.items)) S = Object.assign(S, v);
+  } catch (e) {}
+  if (!TYPES[S.type]) S.type = 'brand';
+  let uid = 1;
+
+  const save = () => {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  };
+  const T = () => TYPES[S.type] || TYPES.brand;
+  const acc = () => S.acc || T().acc;
+  const bgc = () => S.bg || T().bg;
+
+  function mk(kind) {
+    const k = KINDS[kind] || KINDS.text;
+    return Object.assign({
+      id: 'b' + Date.now().toString(36) + (uid++).toString(36),
+      kind: kind,
+      text: k.d.text || '',
+      price: k.d.price || '',
+      color: acc(),
+      radius: 12,
+      glow: false,
+      anim: '',
+      msg: k.d.msg || '',
+      link: ''
+    });
+  }
+
+  /* ------------------------------------------------------- توليد صفحة المعاينة */
+  function blockHtml(b) {
+    const c = hex(b.color || acc());
+    const st = `--c:${c};border-radius:${Number(b.radius) || 0}px`;
+    const cls = 'vb-el' + (b.glow ? ' glow' : '') + (b.anim ? ' anim-' + esc(b.anim) : '');
+    const t = esc(b.text);
+    switch (b.kind) {
+      case 'title': return `<h1 class="${cls} vb-h1" style="${st}">${t}</h1>`;
+      case 'text': return `<p class="${cls} vb-p">${t}</p>`;
+      case 'button': return `<button class="${cls} vb-btn" style="${st}" data-msg="${esc(b.msg)}" data-link="${esc(b.link)}">${t}</button>`;
+      case 'image': return /^https?:\/\//.test(b.text)
+        ? `<img class="${cls} vb-img" style="${st}" src="${t}" alt="">`
+        : `<div class="${cls} vb-ph" style="${st}">صورة — حط رابطها من الإعدادات</div>`;
+      case 'input': return `<input class="${cls} vb-in" style="${st}" placeholder="${t}">`;
+      case 'card': return `<div class="${cls} vb-box" style="${st}">${t}</div>`;
+      case 'product': case 'dish': return `<div class="${cls} vb-prod" style="${st}">
+        <div class="vb-thumb">${b.kind === 'dish' ? '🍲' : '👕'}</div>
+        <div class="vb-prod-i"><b>${t}</b><span>${esc(b.price)} ج.م</span></div>
+        <button class="vb-btn sm" style="--c:${c}" data-cart="${esc(b.price)}">أضف للسلة</button></div>`;
+      case 'sizes': return `<div class="vb-sec"><b>المقاسات</b><div class="vb-row">${lines(b.text).map(s => `<span class="vb-chip">${esc(s)}</span>`).join('')}</div></div>`;
+      case 'materials': return `<div class="vb-sec"><b>الخامات</b><ul class="vb-ul">${lines(b.text).map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>`;
+      case 'swatches': return `<div class="vb-sec"><b>الألوان</b><div class="vb-row">${lines(b.text).map(s => `<span class="vb-sw" style="background:${esc(s)}" title="${esc(s)}"></span>`).join('')}</div></div>`;
+      case 'cart': return `<div class="vb-sec vb-cart"><b>السلة</b>${pairs(b.text).map(p => `<div class="vb-line"><span>${esc(p[0])}</span><span>${esc(p[1])} ج.م</span></div>`).join('')}
+        <div class="vb-line vb-total"><span>الإجمالي</span><b data-total>0 ج.م</b></div></div>`;
+      case 'compare': {
+        const rows = pairs(b.text);
+        if (!rows.length) return '';
+        const cols = rows[0].length;
+        return `<div class="vb-sec"><b>مقارنة</b><table class="vb-tbl">${rows.map((r, i) => `<tr>${r.map((cell, ci) => (i === 0 || ci === 0) ? `<th>${esc(cell)}</th>` : `<td>${esc(cell)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+      }
+      case 'exchange': case 'hours': case 'cert': case 'comments':
+        return `<div class="${cls} vb-note" style="${st}">${lines(b.text).map(s => `<div>${esc(s)}</div>`).join('')}</div>`;
+      case 'menu': return `<div class="vb-sec"><b>المنيو</b>${pairs(b.text).map(p => `<div class="vb-line vb-dots"><span>${esc(p[0])}</span><span>${esc(p[1])} ج.م</span></div>`).join('')}</div>`;
+      case 'reserve': case 'booking': return `<div class="vb-sec"><b>${b.kind === 'reserve' ? 'حجز طاولة' : 'حجز موعد'}</b>
+        <p class="vb-p">${t}</p>
+        <div class="vb-row"><input type="date" class="vb-in"><input type="time" class="vb-in"><button class="vb-btn sm" style="--c:${c}" data-msg="تم الحجز ✅">تأكيد</button></div></div>`;
+      case 'reviews': return `<div class="vb-sec"><b>${esc(lines(b.text)[0] || '')}</b><div class="vb-stars">★★★★★</div><p class="vb-p">${esc(lines(b.text)[1] || '')}</p></div>`;
+      case 'offer': return `<div class="${cls} vb-banner" style="${st}">${t}</div>`;
+      case 'ship': return `<div class="vb-sec"><b>الشحن</b>${pairs(b.text).map(p => `<div class="vb-line"><span>${esc(p[0])}</span><span>${esc(p[1]) ? esc(p[1]) + ' ج.م' : ''}</span></div>`).join('')}</div>`;
+      case 'coupon': return `<div class="vb-sec"><b>كوبون خصم</b><div class="vb-row"><input class="vb-in" value="${t}" readonly><button class="vb-btn sm" style="--c:${c}" data-coupon>تطبيق</button></div><p class="vb-p" data-cp></p></div>`;
+      case 'project': return `<div class="${cls} vb-box" style="${st}"><b>${esc(pairs(b.text)[0] ? pairs(b.text)[0][0] : b.text)}</b><div class="vb-p">${esc(pairs(b.text)[0] ? pairs(b.text)[0][1] : '')}</div></div>`;
+      case 'skills': return `<div class="vb-sec"><b>مهارات</b>${pairs(b.text).map(p => `<div class="vb-bar"><span>${esc(p[0])}</span><i style="--w:${Math.min(100, Number(p[1]) || 0)}%;--c:${c}"></i></div>`).join('')}</div>`;
+      case 'contact': return `<div class="${cls} vb-box" style="${st}"><b>تواصل</b><div class="vb-p"><a href="mailto:${t}">${t}</a></div></div>`;
+      case 'service': case 'package': return `<div class="${cls} vb-box vb-price" style="${st}"><b>${t}</b><span>${esc(b.price)} ج.م</span></div>`;
+      case 'faq': return `<div class="vb-sec"><b>أسئلة شائعة</b>${pairs(b.text).map(p => `<details class="vb-faq"><summary>${esc(p[0])}</summary><div>${esc(p[1])}</div></details>`).join('')}</div>`;
+      case 'post': return `<div class="${cls} vb-box" style="${st}"><b>${esc(pairs(b.text)[0] ? pairs(b.text)[0][0] : b.text)}</b><div class="vb-p">${esc(pairs(b.text)[0] ? pairs(b.text)[0][1] : '')}</div></div>`;
+      case 'cats': return `<div class="vb-sec"><b>تصنيفات</b><div class="vb-row">${lines(b.text).map(s => `<span class="vb-chip">${esc(s)}</span>`).join('')}</div></div>`;
+      case 'subscribe': return `<div class="vb-sec"><b>اشترك</b><div class="vb-row"><input class="vb-in" placeholder="${t}"><button class="vb-btn sm" style="--c:${c}" data-msg="تم الاشتراك ✅">اشترك</button></div></div>`;
+      case 'editor': return `<textarea class="${cls} vb-ta" style="${st}" rows="6" placeholder="${t}" data-note></textarea>`;
+      case 'keyboard': return `<div class="vb-kb" style="--c:${c}"><input readonly><div class="vb-keys">${[...b.text].map(k => `<button data-key="${esc(k)}">${esc(k)}</button>`).join('')}<button data-key=" ">مسافة</button><button data-del>⌫</button></div></div>`;
+      case 'game': return `<div class="vb-game" style="--c:${c}"><p>${t}: <b data-score>0</b></p><button class="vb-dot" data-dot aria-label="الهدف"></button></div>`;
+      default: return '';
+    }
+  }
+
+  function pageHtml() {
+    const c = hex(acc()), bg = hex(bgc());
+    const items = S.items.map(blockHtml).join('\n');
+    const css = `
+*{box-sizing:border-box}
+body{margin:0;padding:18px;font-family:system-ui,'Segoe UI',Tahoma,sans-serif;background:${bg};color:#f7f7f8;display:flex;flex-direction:column;gap:14px;text-align:center;min-height:100vh}
+a{color:${c}}
+.vb-h1{font-size:26px;margin:0;color:${c}}
+.vb-p{margin:0;opacity:.85;line-height:1.8;font-size:14px}
+.vb-el{max-width:100%}
+.vb-btn{background:var(--c,#f5b301);color:#151515;border:0;padding:13px 18px;border-radius:10px;font:inherit;font-weight:800;cursor:pointer}
+.vb-btn.sm{padding:8px 12px;font-size:12.5px;border-radius:8px}
+.vb-img{width:100%;border-radius:12px;border:2px solid var(--c)}
+.vb-ph{border:2px dashed var(--c);border-radius:12px;padding:26px 12px;opacity:.7;font-size:13px}
+.vb-in{width:100%;padding:12px;border-radius:10px;border:2px solid var(--c);background:#ffffff0d;color:inherit;font:inherit}
+.vb-box{border:2px solid var(--c);border-radius:12px;padding:14px;background:#ffffff08;display:flex;flex-direction:column;gap:6px}
+.vb-sec{display:flex;flex-direction:column;gap:9px;border:1px solid #ffffff1a;border-radius:12px;padding:13px;text-align:start}
+.vb-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+.vb-chip{border:1px solid var(--c,#f5b301);color:inherit;border-radius:999px;padding:6px 13px;font-size:12.5px}
+.vb-sw{width:34px;height:34px;border-radius:50%;border:2px solid #ffffff33;display:inline-block}
+.vb-ul{margin:0;padding-inline-start:18px;font-size:13.5px;line-height:1.9;opacity:.88}
+.vb-prod{display:flex;align-items:center;gap:11px;border:1px solid #ffffff1a;border-radius:12px;padding:11px;text-align:start}
+.vb-thumb{width:54px;height:54px;border-radius:10px;background:var(--c);display:grid;place-items:center;font-size:24px;flex:0 0 auto}
+.vb-prod-i{flex:1;display:flex;flex-direction:column;gap:3px}
+.vb-prod-i span{color:var(--c);font-weight:800;font-size:13px}
+.vb-line{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:5px 0;border-bottom:1px dashed #ffffff14}
+.vb-total{border:0;font-weight:800;font-size:15px}
+.vb-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.vb-tbl th,.vb-tbl td{border:1px solid #ffffff1f;padding:7px;text-align:center}
+.vb-tbl th{background:#ffffff0f;color:var(--c)}
+.vb-note{border-inline-start:3px solid var(--c);background:#ffffff08;border-radius:10px;padding:12px;text-align:start;font-size:13px;line-height:1.9}
+.vb-banner{background:var(--c);color:#151515;border-radius:12px;padding:12px;font-weight:800}
+.vb-stars{color:var(--c);letter-spacing:2px}
+.vb-bar{display:flex;flex-direction:column;gap:5px;font-size:12.5px;text-align:start}
+.vb-bar i{display:block;height:8px;border-radius:99px;background:var(--c);width:var(--w)}
+.vb-faq{border:1px solid #ffffff1f;border-radius:10px;padding:10px;text-align:start;font-size:13px}
+.vb-faq summary{cursor:pointer;font-weight:700}
+.vb-ta{width:100%;padding:12px;border-radius:10px;border:2px solid var(--c);background:#ffffff0d;color:inherit;font:inherit}
+.vb-kb input{width:100%;padding:11px;margin-bottom:8px;border-radius:9px;border:1px solid var(--c);background:#ffffff0d;color:inherit}
+.vb-keys{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
+.vb-keys button{padding:9px 12px;border-radius:8px;border:1px solid var(--c);background:#ffffff0d;color:inherit;font:inherit}
+.vb-game{position:relative;height:280px;border:1px dashed #ffffff33;border-radius:12px}
+.vb-dot{position:absolute;top:45%;left:45%;width:52px;height:52px;border-radius:50%;border:0;background:var(--c);cursor:pointer}
+.glow{box-shadow:0 0 20px var(--c)}
+.anim-fade{animation:vbfade .5s cubic-bezier(.25,.8,.35,1) both}
+.anim-rise{animation:vbrise .5s cubic-bezier(.25,.8,.35,1) both}
+@keyframes vbfade{from{opacity:0}to{opacity:1}}
+@keyframes vbrise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}`;
+    const js = `
+document.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+if(b.dataset.msg){alert(b.dataset.msg);return}
+if(/^https?:/.test(b.dataset.link||'')){window.open(b.dataset.link,'_blank','noopener');return}
+if(b.dataset.cart){var t=document.querySelector('[data-total]');var cur=0;document.querySelectorAll('.vb-cart .vb-line:not(.vb-total) span:last-child').forEach(function(s){cur+=parseFloat(s.textContent)||0});
+var box=document.querySelector('.vb-cart');if(box&&!box.querySelector('[data-added]')){};if(t){t.textContent=(cur+(parseFloat(b.dataset.cart)||0))+' ج.م'}return}
+if(b.hasAttribute('data-coupon')){var o=document.querySelector('[data-cp]');if(o)o.textContent='اتطبق: خصم 10%';return}
+if(b.dataset.key!==undefined){var kb=b.closest('.vb-kb');if(kb){var i=kb.querySelector('input');i.value+=(b.dataset.key===' '?' ':b.dataset.key)}return}
+if(b.hasAttribute('data-del')){var kb2=b.closest('.vb-kb');if(kb2){var i2=kb2.querySelector('input');i2.value=i2.value.slice(0,-1)}return}
+if(b.hasAttribute('data-dot')){var g=b.closest('.vb-game');var s=g.querySelector('[data-score]');s.textContent=+s.textContent+1;b.style.top=(12+Math.random()*66)+'%';b.style.left=(Math.random()*80)+'%'}
+});
+document.querySelectorAll('[data-note]').forEach(function(a,i){try{a.value=localStorage.getItem('vbnote'+i)||''}catch(e){}a.oninput=function(){try{localStorage.setItem('vbnote'+i,a.value)}catch(e){}}});`;
+    return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(S.name || T().ar)}</title><style>${css}</style></head>
+<body>${items}<script>${js}<\/script></body></html>`;
+  }
+
+  /* ------------------------------------------------------------------- الواجهة */
+  const root = doc.createElement('div');
+  root.className = 'card yp-vb';
+  root.id = 'yp-vb';
+  root.innerHTML = `
+<style>
+#yp-vb{direction:rtl;margin:0 0 16px;--yp-acc:#f5b301;--yp-lib-acc:#f5b301}
+#yp-vb .vb-h{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#yp-vb h2{margin:0;font-size:19px}
+#yp-vb .vb-sub{margin:4px 0 0;font-size:12px;opacity:.65;line-height:1.7}
+#yp-vb .vb-lbl{font-size:11.5px;font-weight:800;opacity:.7;margin:14px 0 6px;display:block}
+#yp-vb .vb-types{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+#yp-vb .vb-type{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 4px;border-radius:11px;
+  border:1px solid #00000026;background:#00000008;color:inherit;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;line-height:1.3}
+#yp-vb .vb-type i{font-size:18px;font-style:normal}
+#yp-vb .vb-pal{display:flex;flex-wrap:wrap;gap:6px}
+#yp-vb .vb-chip{display:inline-flex;align-items:center;gap:5px;padding:7px 11px;border-radius:999px;border:1px solid #00000026;
+  background:#00000008;color:inherit;font:inherit;font-size:12px;cursor:pointer}
+#yp-vb .vb-chip:hover{background:#00000012}
+#yp-vb .vb-more{margin-top:8px}
+#yp-vb .vb-more>summary{cursor:pointer;font-size:11.5px;opacity:.7;font-weight:700;list-style:none}
+#yp-vb .vb-more>summary::-webkit-details-marker{display:none}
+#yp-vb .vb-more>summary::before{content:'▸ ';display:inline-block;transition:transform .15s}
+#yp-vb .vb-more[open]>summary::before{transform:rotate(90deg)}
+#yp-vb .vb-more .vb-pal{margin-top:8px}
+#yp-vb .vb-stage{display:grid;grid-template-columns:1fr;gap:12px;margin-top:14px}
+@media(min-width:820px){#yp-vb .vb-stage{grid-template-columns:minmax(240px,320px) 1fr}}
+#yp-vb .vb-canvas{display:flex;flex-direction:column;gap:10px;min-width:0}
+#yp-vb .vb-empty{border:1px dashed #00000033;border-radius:12px;padding:18px 14px;text-align:center;font-size:12.5px;line-height:1.9;opacity:.9}
+#yp-vb .vb-empty b{display:block;font-size:13.5px;margin-bottom:4px;opacity:1}
+#yp-vb .vb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#yp-vb .vb-item{display:flex;align-items:center;gap:7px;border:1px solid #00000022;border-radius:10px;padding:7px 9px;background:#00000006;font-size:12.5px;cursor:pointer}
+#yp-vb .vb-item .ic{font-size:14px}
+#yp-vb .vb-item .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#yp-vb .vb-item button{width:26px;height:26px;border-radius:7px;border:1px solid #00000022;background:#00000008;color:inherit;cursor:pointer;font-size:12px;line-height:1;padding:0}
+#yp-vb .vb-props{border:1px solid #00000022;border-radius:12px;padding:11px;background:#00000006;display:none}
+#yp-vb .vb-props.on{display:block}
+#yp-vb .vb-props .vb-pf{display:flex;flex-direction:column;gap:8px}
+#yp-vb .vb-props label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:700;opacity:.85}
+#yp-vb .vb-props input[type=text],#yp-vb .vb-props input[type=number],#yp-vb .vb-props textarea,#yp-vb .vb-props select{
+  width:100%;padding:8px 10px;border-radius:8px;border:1px solid #00000026;background:#ffffff0a;color:inherit;font:inherit;font-size:12.5px}
+#yp-vb .vb-props textarea{min-height:64px;resize:vertical;line-height:1.7}
+#yp-vb .vb-props input[type=color]{width:100%;height:34px;padding:2px;border-radius:8px;border:1px solid #00000026;background:#ffffff0a}
+#yp-vb .vb-row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#yp-vb iframe{width:100%;height:420px;border:1px solid #00000026;border-radius:12px;background:#0b0e14}
+#yp-vb .vb-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+#yp-vb .vb-actions .grow{flex:1}
+#yp-vb .vb-sw{width:26px;height:26px;border-radius:50%;border:2px solid #00000033;cursor:pointer;padding:0}
+#yp-vb .vb-note{font-size:11px;opacity:.6;line-height:1.7;margin-top:8px}
+</style>
+<div class="vb-h">
+  <div>
+    <h2>المنشئ المرئي</h2>
+    <p class="vb-sub">اختار نوع المشروع، ضيف عناصر، عدّل اللي تحبه، ونزّل الصفحة.</p>
+  </div>
+</div>
+<span class="vb-lbl">نوع المشروع</span>
+<div class="vb-types" id="yp-vb-types"></div>
+<span class="vb-lbl" id="yp-vb-plbl">عناصر المشروع</span>
+<div class="vb-pal" id="yp-vb-blocks"></div>
+<details class="vb-more" id="yp-vb-morewrap"><summary>عناصر إضافية</summary><div class="vb-pal" id="yp-vb-extra"></div></details>
+<div class="vb-stage">
+  <div class="vb-canvas">
+    <div class="vb-empty" id="yp-vb-empty" hidden></div>
+    <ol class="vb-list" id="yp-vb-list"></ol>
+    <div class="vb-props" id="yp-vb-props"></div>
+  </div>
+  <iframe id="yp-vb-view" title="معاينة المشروع" sandbox="allow-scripts allow-modals allow-popups"></iframe>
+</div>
+<div class="vb-actions">
+  <button class="yp-st-btn acc" type="button" id="yp-vb-down">⬇️ تحميل الصفحة</button>
+  <button class="yp-st-btn" type="button" id="yp-vb-clear">مسح الكل</button>
+</div>
+<p class="vb-note">كل حاجة بتتحفظ على جهازك تلقائيًا.</p>`;
+
+  const $ = q => root.querySelector(q);
+
+  /* -------------------------------------------------------------- الرسم */
+  function renderTypes() {
+    $('#yp-vb-types').innerHTML = Object.keys(TYPES).map(k => {
+      const t = TYPES[k];
+      return `<button type="button" class="vb-type ${k === S.type ? 'on yp-selected' : ''}" data-type="${k}" aria-pressed="${k === S.type}">
+        <i>${t.ic}</i><span>${esc(t.ar)}</span></button>`;
+    }).join('');
+  }
+  function renderBlocks() {
+    const t = T();
+    $('#yp-vb-plbl').textContent = 'عناصر ' + t.ar;
+    $('#yp-vb-blocks').innerHTML = t.blocks.map(k => {
+      const K = KINDS[k];
+      return `<button type="button" class="vb-chip" data-add="${k}">${K.ic} ${esc(K.ar)}</button>`;
+    }).join('');
+    $('#yp-vb-extra').innerHTML = EXTRA.map(k => {
+      const K = KINDS[k];
+      return `<button type="button" class="vb-chip" data-add="${k}">${K.ic} ${esc(K.ar)}</button>`;
+    }).join('');
+  }
+  function label(b) {
+    const K = KINDS[b.kind] || { ar: b.kind, ic: '•' };
+    const first = (lines(b.text)[0] || '').replace(/\s*\|\s*/g, ' — ');
+    return { ic: K.ic, name: K.ar + (first ? ' — ' + first.slice(0, 24) : '') };
+  }
+  function renderList() {
+    const list = $('#yp-vb-list');
+    if (!S.items.length) {
+      list.innerHTML = '';
+      const e = $('#yp-vb-empty');
+      e.hidden = false;
+      e.innerHTML = `<b>لسه مفيش عناصر</b>اختار نوع المشروع من فوق، وبعدين اضغط:<br>
+        <button class="yp-st-btn acc" type="button" style="margin-top:10px" data-starter>✨ ابدأ بقالب ${esc(T().ar)}</button>`;
+      return;
+    }
+    $('#yp-vb-empty').hidden = true;
+    list.innerHTML = S.items.map((b, i) => {
+      const l = label(b);
+      return `<li class="vb-item ${b.id === S.sel ? 'on yp-selected' : ''}" data-i="${i}" tabindex="0">
+        <span class="ic">${l.ic}</span><span class="nm">${esc(l.name)}</span>
+        <button type="button" data-up="${i}" aria-label="لفوق" ${i === 0 ? 'disabled' : ''}>▲</button>
+        <button type="button" data-down="${i}" aria-label="لتحت" ${i === S.items.length - 1 ? 'disabled' : ''}>▼</button>
+        <button type="button" data-rm="${i}" aria-label="حذف">✕</button></li>`;
+    }).join('');
+  }
+  function renderProps() {
+    const b = S.items.find(x => x.id === S.sel);
+    const box = $('#yp-vb-props');
+    if (!b) { box.className = 'vb-props'; box.innerHTML = ''; return; }
+    box.className = 'vb-props on';
+    const K = KINDS[b.kind] || { ar: b.kind };
+    const multi = /^(sizes|materials|swatches|cart|compare|menu|hours|reviews|ship|skills|cert|faq|post|cats|project|comments|exchange)$/.test(b.kind);
+    const hasPrice = /^(product|dish|service|package)$/.test(b.kind);
+    const f = [];
+    f.push(`<label>${esc(K.ar)} — النص${multi ? ' (كل سطر عنصر، و | بين العمودين)' : ''}
+      ${multi ? `<textarea data-p="text">${esc(b.text)}</textarea>` : `<input type="text" data-p="text" value="${esc(b.text)}">`}</label>`);
+    if (hasPrice) f.push(`<label>السعر <input type="number" data-p="price" value="${esc(b.price)}"></label>`);
+    if (b.kind === 'button') {
+      f.push(`<div class="vb-row2"><label>رسالة عند الضغط <input type="text" data-p="msg" value="${esc(b.msg)}"></label>
+        <label>أو رابط <input type="text" data-p="link" value="${esc(b.link)}"></label></div>`);
+    }
+    f.push(`<div class="vb-row2"><label>اللون <input type="color" data-p="color" value="${hex(b.color)}"></label>
+      <label>استدارة الحواف <input type="number" data-p="radius" min="0" max="40" value="${Number(b.radius) || 0}"></label></div>`);
+    f.push(`<div class="vb-row2"><label>الحركة <select data-p="anim">${[['', 'بدون'], ['fade', 'ظهور ناعم'], ['rise', 'رفع خفيف']]
+      .map(o => `<option value="${o[0]}" ${b.anim === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></label>
+      <label>توهج <select data-p="glow">${[['0', 'بدون'], ['1', 'توهج']].map(o => `<option value="${o[0]}" ${(b.glow ? '1' : '0') === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></label></div>`);
+    box.innerHTML = `<div class="vb-pf">${f.join('')}</div>`;
+  }
+  function refresh() {
+    const fr = $('#yp-vb-view');
+    if (!fr) return;
+    const has = S.items.length > 0;
+    fr.hidden = !has;
+    if (has) fr.srcdoc = pageHtml();
+    else fr.removeAttribute('srcdoc');
+  }
+  const draw = () => { renderList(); renderProps(); refresh(); save(); };
+
+  /* ------------------------------------------------------------ العمليات */
+  function add(kind) {
+    if (!KINDS[kind]) return;
+    const b = mk(kind);
+    S.items.push(b);
+    S.sel = b.id;
+    draw();
+    const li = root.querySelector(`.vb-item[data-i="${S.items.length - 1}"]`);
+    if (li && li.scrollIntoView) { try { li.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+  }
+  function starter() {
+    S.items = T().starter.map(mk);
+    S.sel = '';
+    S.acc = '';
+    S.bg = '';
+    draw();
+    toast('تم تجهيز قالب ' + T().ar);
+  }
+  function toast(m, k) {
+    if (window.YP_MOTION && window.YP_MOTION.toast) return window.YP_MOTION.toast(m, k);
+    const t = doc.getElementById('yp-lib-toast');
+    if (t) { t.textContent = m; t.className = 'yp-lib-toast show' + (k ? ' ' + k : ''); }
+  }
+
+  root.addEventListener('click', e => {
+    const t = e.target;
+    if (!t.closest) return;
+    const typeBtn = t.closest('[data-type]');
+    if (typeBtn) {
+      const k = typeBtn.getAttribute('data-type');
+      if (TYPES[k] && k !== S.type) {
+        S.type = k;
+        S.acc = '';
+        S.bg = '';
+        renderTypes(); renderBlocks(); renderList(); renderProps(); refresh(); save();
+      }
+      return;
+    }
+    const addBtn = t.closest('[data-add]');
+    if (addBtn) { add(addBtn.getAttribute('data-add')); return; }
+    if (t.closest('[data-starter]')) { starter(); return; }
+    const up = t.closest('[data-up]');
+    if (up) {
+      const i = +up.getAttribute('data-up');
+      if (i > 0) { const a = S.items; [a[i - 1], a[i]] = [a[i], a[i - 1]]; draw(); }
+      return;
+    }
+    const dn = t.closest('[data-down]');
+    if (dn) {
+      const i = +dn.getAttribute('data-down');
+      if (i < S.items.length - 1) { const a = S.items; [a[i + 1], a[i]] = [a[i], a[i + 1]]; draw(); }
+      return;
+    }
+    const rm = t.closest('[data-rm]');
+    if (rm) {
+      const i = +rm.getAttribute('data-rm');
+      const gone = S.items.splice(i, 1)[0];
+      if (gone && gone.id === S.sel) S.sel = '';
+      draw();
+      return;
+    }
+    const row = t.closest('.vb-item');
+    if (row) {
+      const b = S.items[+row.getAttribute('data-i')];
+      if (b) { S.sel = S.sel === b.id ? '' : b.id; renderList(); renderProps(); save(); }
+      return;
+    }
+    if (t.closest('#yp-vb-clear')) {
+      if (!S.items.length) { toast('مفيش عناصر تتحذف', 'err'); return; }
+      S.items = []; S.sel = ''; draw(); toast('اتمسح كله');
+      return;
+    }
+    if (t.closest('#yp-vb-down')) {
+      const a = doc.createElement('a');
+      a.href = URL.createObjectURL(new Blob([pageHtml()], { type: 'text/html;charset=utf-8' }));
+      a.download = (S.type || 'site') + '.html';
+      doc.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      toast('الصفحة اتنزلت');
+      return;
+    }
+  });
+
+  root.addEventListener('input', e => {
+    const p = e.target.getAttribute && e.target.getAttribute('data-p');
+    if (!p) return;
+    const b = S.items.find(x => x.id === S.sel);
+    if (!b) return;
+    if (p === 'glow') b.glow = e.target.value === '1';
+    else if (p === 'radius') b.radius = Number(e.target.value) || 0;
+    else b[p] = e.target.value;
+    if (p === 'text') renderList();
+    refresh();
+    save();
+  });
+
+  /* ------------------------------------------- تركيب القسم + إخفاء القديم */
+  host.insertBefore(root, host.firstChild);
+  renderTypes(); renderBlocks(); renderList(); renderProps(); refresh();
+
+  function hideLegacy() {
+    let hid = 0;
+    host.querySelectorAll('div.card.yb, .card.yb').forEach(c => {
+      if (c === root || c.id === 'yp-vb') return;
+      const h = c.querySelector('h2');
+      if (h && /المنشئ المرئي/.test(h.textContent) && !c.querySelector('#yp-vb')) {
+        c.style.display = 'none';
+        c.setAttribute('aria-hidden', 'true');
+        c.setAttribute('data-yp-legacy', '1');
+        hid++;
+      }
+    });
+    return hid;
+  }
+  hideLegacy();
+  setTimeout(hideLegacy, 300);
+  setTimeout(hideLegacy, 1200);
+  if ('MutationObserver' in window) {
+    new MutationObserver(hideLegacy).observe(host, { childList: true });
+  }
+
+  window.YP_VB = {
+    state: () => JSON.parse(JSON.stringify(S)),
+    types: () => Object.keys(TYPES),
+    blocks: () => (TYPES[S.type] || TYPES.brand).blocks.slice(),
+    setType: k => { if (TYPES[k]) { S.type = k; S.acc = ''; S.bg = ''; renderTypes(); renderBlocks(); renderList(); renderProps(); refresh(); save(); } return S.type; },
+    add: k => { add(k); return S.items.length; },
+    select: i => { const b = S.items[i]; if (b) { S.sel = b.id; renderList(); renderProps(); } return !!b; },
+    setField: (f, v) => { const b = S.items.find(x => x.id === S.sel); if (!b) return false; b[f] = v; renderList(); refresh(); save(); return true; },
+    move: (i, d) => { const j = i + d; if (j < 0 || j >= S.items.length) return false; const a = S.items; [a[i], a[j]] = [a[j], a[i]]; draw(); return true; },
+    remove: i => { S.items.splice(i, 1); draw(); return S.items.length; },
+    html: () => pageHtml(),
+    legacyHidden: () => host.querySelectorAll('[data-yp-legacy]').length
+  };
+})();
+/* ==========================================================================
+   محرر الكود — بيحوّل صندوق الكود في تبويب HTML/JavaScript لمحرر حقيقي
+   (تلوين، أرقام سطور، سطر نشط، نسخ/تنسيق) — إضافة فوق الاستوديو، من غير أي مكتبة.
+   التلوين بيشتغل على السطور الظاهرة بس، فمفيش أي تقل على الموبايل.
+   ========================================================================== */
+(() => {
+  'use strict';
+
+  const doc = document;
+  const host = doc.getElementById('view-programming');
+  if (!host) return;
+
+  const ESC = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const edits = {};      /* which → نص المعدّل في الجلسة */
+  const origs = {};      /* which → النص الأصلي المولَّد */
+
+  /* ------------------------------------------------------------ التلوين */
+  const KW = new Set(('const let var function return if else for while do switch case default break continue new this ' +
+    'typeof instanceof null undefined true false class extends try catch finally throw async await of in delete void ' +
+    'yield export import from static get set super').split(' '));
+
+  const sp = (c, t) => '<span class="t-' + c + '">' + ESC(t) + '</span>';
+
+  function hlJS(src) {
+    let out = '', i = 0;
+    const n = src.length;
+    while (i < n) {
+      const c = src[i], nx = src[i + 1];
+      if (c === '/' && nx === '*') { let j = src.indexOf('*/', i + 2); j = j < 0 ? n : j + 2; out += sp('cmt', src.slice(i, j)); i = j; continue; }
+      if (c === '/' && nx === '/') { let j = src.indexOf('\n', i); j = j < 0 ? n : j; out += sp('cmt', src.slice(i, j)); i = j; continue; }
+      if (c === '"' || c === "'" || c === '`') {
+        let j = i + 1;
+        while (j < n) { if (src[j] === '\\') { j += 2; continue; } if (src[j] === c) { j++; break; } j++; }
+        out += sp('str', src.slice(i, j)); i = j; continue;
+      }
+      if (c >= '0' && c <= '9' && !/[A-Za-z_$]/.test(src[i - 1] || '')) {
+        let j = i; while (j < n && /[0-9a-fA-FxX._]/.test(src[j])) j++;
+        out += sp('num', src.slice(i, j)); i = j; continue;
+      }
+      if (/[A-Za-z_$]/.test(c)) {
+        let j = i; while (j < n && /[A-Za-z0-9_$]/.test(src[j])) j++;
+        const w = src.slice(i, j);
+        out += KW.has(w) ? sp('kw', w) : sp('id', w); i = j; continue;
+      }
+      out += sp('op', c); i++;
+    }
+    return out;
+  }
+
+  function hlHTML(src) {
+    let out = '', i = 0;
+    const n = src.length;
+    while (i < n) {
+      if (src.startsWith('<!--', i)) { let j = src.indexOf('-->', i); j = j < 0 ? n : j + 3; out += sp('cmt', src.slice(i, j)); i = j; continue; }
+      if (src[i] === '<') {
+        let j = i + 1, tag = '';
+        while (j < n && /[A-Za-z0-9!\/-]/.test(src[j])) { tag += src[j]; j++; }
+        out += sp('op', '<') + sp('tag', tag);
+        while (j < n && src[j] !== '>') {
+          const c = src[j];
+          if (c === '"' || c === "'") { let k = j + 1; while (k < n && src[k] !== c) k++; k = Math.min(k + 1, n); out += sp('str', src.slice(j, k)); j = k; continue; }
+          if (/[A-Za-z-]/.test(c)) { let k = j; while (k < n && /[A-Za-z0-9-:]/.test(src[k])) k++; out += sp('attr', src.slice(j, k)); j = k; continue; }
+          out += sp('op', c); j++;
+        }
+        if (j < n) { out += sp('op', '>'); j++; }
+        i = j; continue;
+      }
+      let j = i; while (j < n && src[j] !== '<') j++;
+      out += ESC(src.slice(i, j)); i = j;
+    }
+    return out;
+  }
+
+  function hlCSS(src) {
+    let out = '', i = 0, inBlock = false;
+    const n = src.length;
+    while (i < n) {
+      const c = src[i];
+      if (c === '/' && src[i + 1] === '*') { let j = src.indexOf('*/', i + 2); j = j < 0 ? n : j + 2; out += sp('cmt', src.slice(i, j)); i = j; continue; }
+      if (c === '{') { out += sp('op', c); inBlock = true; i++; continue; }
+      if (c === '}') { out += sp('op', c); inBlock = false; i++; continue; }
+      if (c === '"' || c === "'") { let j = i + 1; while (j < n && src[j] !== c) j++; j = Math.min(j + 1, n); out += sp('str', src.slice(i, j)); i = j; continue; }
+      if (inBlock && /[A-Za-z-]/.test(c)) {
+        let j = i; while (j < n && /[A-Za-z0-9-]/.test(src[j])) j++;
+        const w = src.slice(i, j);
+        const isProp = /^\s*:/.test(src.slice(j, j + 3)) || /^\s*:/.test(src.slice(j, j + 2));
+        out += isProp ? sp('attr', w) : sp('id', w); i = j; continue;
+      }
+      if (c >= '0' && c <= '9') { let j = i; while (j < n && /[0-9a-fA-FxX%.]/.test(src[j])) j++; out += sp('num', src.slice(i, j)); i = j; continue; }
+      out += sp('op', c); i++;
+    }
+    return out;
+  }
+
+  const highlighter = lang => (lang === 'html' ? hlHTML : lang === 'css' ? hlCSS : hlJS);
+
+  /* ------------------------------------------------------------- التنسيق */
+  function reindent(src, lang) {
+    const out = [];
+    let depth = 0;
+    src.split('\n').forEach(raw => {
+      const line = raw.replace(/\s+$/, '');
+      const body = line.trim();
+      if (!body) { out.push(''); return; }
+      let opens = 0, closes = 0;
+      if (lang === 'html') {
+        const opens2 = body.match(/<(?!\/)[a-z][^>]*>/gi) || [];
+        const closes2 = body.match(/<\/[a-z]/gi) || [];
+        const voids = opens2.filter(t => /<\/|(\/)>$|^<(br|img|input|meta|link|hr|source|area|base|col|embed|param|track|wbr)\b/i.test(t)).length;
+        opens = opens2.length - voids; closes = closes2.length;
+      } else {
+        const clean = body.replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, '""').replace(/\/\/.*$/, '').replace(/\/\*.*?\*\//g, '');
+        opens = (clean.match(/[{([]/g) || []).length;
+        closes = (clean.match(/[})\]]/g) || []).length;
+      }
+      const lead = /^[}\])]/.test(body) ? Math.max(0, depth - 1) : depth;
+      out.push('  '.repeat(lead) + body);
+      depth = Math.max(0, depth + opens - closes);
+      if (lang === 'html' && /^<\//.test(body)) depth = Math.max(0, depth);
+    });
+    return out.join('\n');
+  }
+
+  function copyText(txt) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => toast('اتنسخ ✅'), () => fallback());
+    } else fallback();
+    function fallback() {
+      const ta = doc.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      doc.body.appendChild(ta); ta.select();
+      try { doc.execCommand('copy'); toast('اتنسخ ✅'); } catch (e) { toast('النسخ مش متاح', 'err'); }
+      ta.remove();
+    }
+  }
+  function toast(m, k) {
+    if (window.YP_MOTION && window.YP_MOTION.toast) return window.YP_MOTION.toast(m, k);
+  }
+
+  /* --------------------------------------------------------------- المحرر */
+  const CSS = `
+<style>
+.yp-ed{--ypc-bg:#0d1117;--ypc-fg:#e6edf3;--ypc-cmt:#7d8799;--ypc-str:#9ad7a4;--ypc-num:#e8b877;--ypc-kw:#f5b301;--ypc-tag:#7ee787;--ypc-attr:#79c0ff;--ypc-sel:#1f6feb55;--ypc-line:#ffffff0f;--ypc-ln:#5b6675;
+  border:1px solid #00000026;border-radius:12px;overflow:hidden;background:var(--ypc-bg);direction:ltr;text-align:left;margin-top:8px}
+html[data-yp-code-theme="vivid"] .yp-ed{--ypc-kw:#ff7b72;--ypc-str:#a5d6ff;--ypc-num:#79c0ff;--ypc-tag:#7ee787;--ypc-attr:#d2a8ff;--ypc-cmt:#8b949e}
+.yp-ed-bar{display:flex;align-items:center;gap:6px;padding:7px 9px;background:#ffffff08;border-bottom:1px solid #ffffff12;flex-wrap:wrap}
+.yp-ed-lang{font-size:11px;font-weight:800;letter-spacing:.4px;color:#f5b301;direction:ltr}
+.yp-ed-meta{font-size:10.5px;opacity:.55;color:#e6edf3;direction:ltr;margin-inline-end:auto}
+.yp-ed-bar button{border:1px solid #ffffff1f;background:#ffffff0d;color:#e6edf3;border-radius:7px;padding:5px 9px;font:inherit;font-size:11px;cursor:pointer}
+.yp-ed-bar button:hover{background:#ffffff1a}
+.yp-ed-body{position:relative;height:min(58vh,440px);display:flex;overflow:hidden;background:var(--ypc-bg);direction:ltr}
+.yp-ed-gutter{flex:0 0 auto;width:46px;overflow:hidden;position:relative;background:#ffffff06;border-inline-end:1px solid #ffffff10;direction:ltr}
+.yp-ed-gutter .nums{position:absolute;top:0;left:0;right:0;padding-top:10px;will-change:transform}
+.yp-ed-gutter .n{height:20px;line-height:20px;text-align:right;padding-inline-end:8px;font:12.5px/20px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ypc-ln)}
+.yp-ed-gutter .n.on{color:#f5b301;font-weight:800}
+.yp-ed-code{position:relative;flex:1;min-width:0}
+.yp-ed-hl,.yp-ed-ta{margin:0;border:0;padding:10px 12px;font:12.5px/20px ui-monospace,SFMono-Regular,Menlo,Consolas,'Courier New',monospace;white-space:pre;tab-size:2;
+  direction:ltr;text-align:left;letter-spacing:0;box-sizing:border-box}
+.yp-ed-hl{position:absolute;inset:0;overflow:hidden;color:var(--ypc-fg);pointer-events:none;will-change:transform}
+.yp-ed-ta{position:absolute;inset:0;width:100%;height:100%;resize:none;background:transparent;color:transparent;-webkit-text-fill-color:transparent;caret-color:#f5b301;overflow:auto;outline:none}
+.yp-ed-ta::selection{background:var(--ypc-sel)}
+.yp-ed-line{position:absolute;left:0;right:0;height:20px;background:var(--ypc-line);pointer-events:none;display:none}
+.yp-ed.on .yp-ed-line{display:block}
+.yp-ed .t-kw{color:var(--ypc-kw);font-weight:700}
+.yp-ed .t-str{color:var(--ypc-str)}
+.yp-ed .t-num{color:var(--ypc-num)}
+.yp-ed .t-cmt{color:var(--ypc-cmt);font-style:italic}
+.yp-ed .t-tag{color:var(--ypc-tag)}
+.yp-ed .t-attr{color:var(--ypc-attr)}
+.yp-ed .t-op{color:#c9d1d9}
+.yp-ed .t-id{color:var(--ypc-fg)}
+.yp-ed-note{font-size:11px;color:#e6edf3;opacity:.55;padding:7px 10px;border-top:1px solid #ffffff10;direction:rtl;text-align:right}
+@media (max-width:480px){.yp-ed-body{height:min(52vh,360px)}.yp-ed-hl,.yp-ed-ta{font-size:12px;line-height:19px}.yp-ed-gutter .n{height:19px;line-height:19px;font-size:12px}}
+</style>`;
+
+  const LH = () => {
+    const ta = doc.querySelector('.yp-ed-ta');
+    if (!ta) return 20;
+    const lh = parseFloat(getComputedStyle(ta).lineHeight);
+    return isFinite(lh) && lh > 0 ? lh : 20;
+  };
+
+  function enhance(pre) {
+    if (!pre || pre.getAttribute('data-yp-ed') === '1') return;
+    const which = (pre.closest('.yp-st-sec') || doc).querySelector('[data-act="copy-code"]');
+    const key = which ? which.getAttribute('data-which') : 'js';
+    const lang = key === 'html' ? 'html' : key === 'css' ? 'css' : 'js';
+    const code = pre.textContent;
+    origs[key] = code;
+    const text = edits[key] != null ? edits[key] : code;
+    pre.setAttribute('data-yp-ed', '1');
+
+    const box = doc.createElement('div');
+    box.className = 'yp-ed';
+    box.setAttribute('data-which', key);
+    box.innerHTML = `
+<div class="yp-ed-bar">
+  <span class="yp-ed-lang">${lang.toUpperCase()}</span>
+  <span class="yp-ed-meta" data-meta></span>
+  <button type="button" data-ed="fmt" title="إعادة تنسيق المسافات">⇥ تنسيق</button>
+  <button type="button" data-ed="copy" title="نسخ الكود">📋 نسخ</button>
+  <button type="button" data-ed="reset" title="رجوع للكود المولَّد">↺ الأصلي</button>
+</div>
+<div class="yp-ed-body">
+  <div class="yp-ed-gutter"><div class="nums"></div></div>
+  <div class="yp-ed-code">
+    <pre class="yp-ed-hl"></pre>
+    <textarea class="yp-ed-ta" spellcheck="false" autocorrect="off" autocapitalize="off" wrap="off" aria-label="كود ${lang}"></textarea>
+    <div class="yp-ed-line"></div>
+  </div>
+</div>
+<div class="yp-ed-note">تعدّل هنا براحتك: النسخ والتنسيق بياخدوا اللي مكتوب. لو ضغطت "توليد الموقع" تاني بيرجع الكود المولَّد.</div>`;
+
+    /* الستايل مرة واحدة بس */
+    if (!doc.getElementById('yp-ed-css')) {
+      const st = doc.createElement('style');
+      st.id = 'yp-ed-css';
+      st.textContent = CSS.replace(/^<style>/, '').replace(/<\/style>$/, '');
+      doc.head.appendChild(st);
+    }
+
+    pre.parentNode.replaceChild(box, pre);
+
+    const ta = box.querySelector('.yp-ed-ta');
+    const hl = box.querySelector('.yp-ed-hl');
+    const gut = box.querySelector('.yp-ed-gutter .nums');
+    const lineEl = box.querySelector('.yp-ed-line');
+    const meta = box.querySelector('[data-meta]');
+    const paint = highlighter(lang);
+
+    ta.value = text;
+    box.classList.add('on');
+
+    let raf = 0;
+    function render() {
+      const lh = LH();
+      const total = ta.value.split('\n').length;
+      const scrollTop = ta.scrollTop;
+      const start = Math.max(0, Math.floor(scrollTop / lh) - 1);
+      const h = ta.clientHeight || ta.getBoundingClientRect().height || 400;
+      const vis = Math.ceil(h / lh) + 2;
+      const lines = ta.value.split('\n');
+      const end = Math.min(lines.length, start + vis);
+
+      let body = '';
+      for (let i = start; i < end; i++) {
+        const src = lines[i];
+        let painted;
+        try { painted = paint(src); } catch (e) { painted = ESC(src); }
+        body += painted + '\n';
+      }
+      hl.innerHTML = '<div style="height:' + (start * lh) + 'px"></div>' + body;
+      hl.style.transform = 'translate(' + (-ta.scrollLeft) + 'px,' + (-scrollTop) + 'px)';
+
+      let nums = '';
+      for (let i = start; i < end; i++) nums += '<div class="n' + (i === caretLine() ? ' on' : '') + '">' + (i + 1) + '</div>';
+      gut.innerHTML = '<div style="height:' + (start * lh) + 'px"></div>' + nums;
+      gut.style.transform = 'translateY(' + (-scrollTop) + 'px)';
+
+      const cl = caretLine();
+      lineEl.style.top = (cl * lh - scrollTop + 10 - 0) + 'px';
+      meta.textContent = total + ' سطر • ' + (ta.value.length / 1024).toFixed(1) + ' KB';
+    }
+    function caretLine() {
+      const upto = ta.value.slice(0, ta.selectionStart || 0);
+      return (upto.match(/\n/g) || []).length;
+    }
+    function schedule() {
+      if (raf) return;
+      raf = requestAnimationFrame(() => { raf = 0; try { render(); } catch (e) {} });
+    }
+
+    ta.addEventListener('scroll', schedule, { passive: true });
+    ta.addEventListener('input', () => { edits[key] = ta.value; schedule(); });
+    ta.addEventListener('keyup', schedule);
+    ta.addEventListener('click', schedule);
+    ta.addEventListener('select', schedule);
+    window.addEventListener('resize', schedule);
+    [30, 90, 250, 600].forEach(t2 => setTimeout(schedule, t2));
+    if ('ResizeObserver' in window) {
+      try { new ResizeObserver(() => schedule()).observe(box.querySelector('.yp-ed-code')); } catch (e) {}
+    }
+
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-ed]');
+      if (!b) return;
+      const act = b.getAttribute('data-ed');
+      if (act === 'copy') { copyText(ta.value); return; }
+      if (act === 'reset') {
+        ta.value = origs[key] != null ? origs[key] : ta.value;
+        delete edits[key];
+        ta.scrollTop = 0; schedule(); toast('رجع الكود المولَّد');
+        return;
+      }
+      if (act === 'fmt') {
+        const before = ta.value;
+        ta.value = reindent(before, lang);
+        edits[key] = ta.value;
+        schedule();
+        toast(ta.value === before ? 'التنسيق سليم بالفعل' : 'اتنسّق');
+        return;
+      }
+    });
+
+    /* زرار النسخ القديم بتاع الاستوديو ينسخ من المحرر */
+    const sec = box.closest('.yp-st-sec');
+    const studioCopy = sec && sec.querySelector('[data-act="copy-code"]');
+    if (studioCopy) {
+      studioCopy.addEventListener('click', ev => {
+        ev.stopPropagation();
+        ev.preventDefault();
+        copyText(ta.value);
+      }, true);
+    }
+  }
+
+  function scan() {
+    host.querySelectorAll('#yp-code-pre').forEach(pre => {
+      if (pre.getAttribute('data-yp-ed') !== '1') enhance(pre);
+    });
+  }
+  scan();
+  if ('MutationObserver' in window) {
+    new MutationObserver(() => { if (host.querySelector('#yp-code-pre')) scan(); })
+      .observe(host, { childList: true, subtree: true });
+  }
+  window.YP_EDITOR = {
+    tabs: () => Object.keys(origs),
+    text: which => {
+      const ta = host.querySelector('.yp-ed[data-which="' + which + '"] .yp-ed-ta');
+      return ta ? ta.value : null;
+    },
+    ready: () => host.querySelectorAll('.yp-ed').length
+  };
+})();
   /* ------------------------------------------------------------------------
      وصل الأدوات + التشغيل
      ------------------------------------------------------------------------ */

@@ -285,7 +285,7 @@
       var pre = txt.slice(0, m.index);
       var suf = txt.slice(m.index + m[0].length);
       var dec = (m[0].split('.')[1] || '').length;
-      var dur = 460;
+      var dur = 300;
 
       el.setAttribute('data-yp-anim', '1');
       el.classList.add('yp-counting');
