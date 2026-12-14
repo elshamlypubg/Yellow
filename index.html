@@ -9298,6 +9298,53 @@ html[data-yp-code-theme="vivid"] .yp-ed{--ypc-kw:#ff7b72;--ypc-str:#a5d6ff;--ypc
     ready: () => host.querySelectorAll('.yp-ed').length
   };
 })();
+/* ==========================================================================
+   بادج "آخر تحديث" — التاريخ + وقت البناء الثابت
+   --------------------------------------------------------------------------
+   القيمة اللي تحت دي هي اللي بتظهر في البادج، وهي وقت آخر build فعلي
+   (مش "الآن" ولا ساعة حية). غيّر السطر ده بس مع كل بناء جديد.
+   الشكل: يوم/شهر/سنة · ساعة:دقيقة:ثانية بنظام 24 ساعة وأرقام إنجليزي.
+   ========================================================================== */
+(() => {
+  'use strict';
+
+  const SITE_UPDATED_AT = '14/12/2026 · 07:08:21';
+
+  const doc = document;
+  const SEL = '#liveDateText';
+
+  function apply() {
+    const el = doc.querySelector(SEL);
+    if (!el) return false;
+    if (el.textContent === SITE_UPDATED_AT) return true;
+    el.textContent = SITE_UPDATED_AT;
+    el.setAttribute('title', 'آخر تحديث للموقع: ' + SITE_UPDATED_AT);
+    el.setAttribute('dir', 'ltr');
+    el.style.unicodeBidi = 'isolate';
+    el.style.whiteSpace = 'nowrap';
+    return true;
+  }
+
+  apply();
+  if (doc.readyState === 'loading') {
+    doc.addEventListener('DOMContentLoaded', apply);
+  }
+  window.addEventListener('load', apply);
+  setTimeout(apply, 120);
+  setTimeout(apply, 600);
+
+  /* لو script.js كتب التاريخ بتاع "النهاردة" بعدينا، بنرجّع القيمة الثابتة */
+  if ('MutationObserver' in window) {
+    const el = doc.querySelector(SEL);
+    if (el) {
+      new MutationObserver(() => {
+        if (el.textContent !== SITE_UPDATED_AT) apply();
+      }).observe(el, { childList: true, characterData: true, subtree: true });
+    }
+  }
+
+  window.YP_UPDATED = () => SITE_UPDATED_AT;
+})();
   /* ------------------------------------------------------------------------
      وصل الأدوات + التشغيل
      ------------------------------------------------------------------------ */
