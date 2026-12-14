@@ -1,0 +1,336 @@
+/* ==========================================================================
+   animations.css — طبقة الحركة والتلميع (فايل مستقل جنب index.html)
+   --------------------------------------------------------------------------
+   • لو الفايل ده اتشال أو الرابط بتاعه اتقفل: الموقع يرجع زي ما هو بالظبط،
+     مفيش أي عنصر بيتخبى ومفيش أي layout بيتغير (كل قواعد الإخفاء محتاجة
+     كلاس .yp-anim على <html>، والكلاس ده بيتحط من animations.js بس).
+   • الشدة كلها في متغير واحد:  --yp-intensity
+       0   = هادي جدًا / بريميوم (حركة بالكتير 40-90ms ومسافة صفر)
+       0.45 = خفيف
+       1   = واضح وملحوظ  ← الافتراضي الحالي
+     بيتغير من CSS:  :root{--yp-intensity:.45}
+     أو من JS:       YP_MOTION.setIntensity(.45)
+     أو من HTML:     <html data-yp-intensity="subtle">   (subtle / off / rich)
+   • كل الألوان والأحجام من صفحته نفسه (inherit / currentColor) فمش بيتعارض
+     مع style.css ولا مع CSS الموديول اللي جوه الصفحة.
+   ========================================================================== */
+
+:root {
+  --yp-intensity: 1;
+
+  --yp-ease: cubic-bezier(.22, .61, .36, 1);
+  --yp-ease-out: cubic-bezier(.16, 1, .3, 1);
+
+  --yp-dur-fast: calc(90ms * var(--yp-intensity) + 40ms);
+  --yp-dur-mid: calc(170ms * var(--yp-intensity) + 60ms);
+  --yp-dur-slow: calc(280ms * var(--yp-intensity) + 90ms);
+
+  --yp-stagger: calc(55ms * var(--yp-intensity));
+  --yp-dist: calc(22px * var(--yp-intensity));
+  --yp-lift: calc(-3px * var(--yp-intensity));
+  --yp-press: calc(1 - .015 * var(--yp-intensity));
+  --yp-ring: #f5b301;
+  --yp-ring-w: 2px;
+}
+
+html[data-yp-intensity="rich"] { --yp-intensity: 1; }
+html[data-yp-intensity="subtle"] { --yp-intensity: .45; }
+html[data-yp-intensity="off"] { --yp-intensity: 0; }
+
+/* ---------------------------------------------------------------- keyframes */
+@keyframes yp-fade-up {
+  from { opacity: 0; transform: translateY(var(--yp-dist)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes yp-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes yp-pop {
+  0% { transform: scale(.94); }
+  60% { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+@keyframes yp-grow {
+  from { transform: scaleX(0); opacity: .4; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+@keyframes yp-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@keyframes yp-toast-in {
+  from { opacity: 0; transform: translateY(14px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes yp-count-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.035); }
+  100% { transform: scale(1); }
+}
+@keyframes yp-heart {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+
+/* ------------------------------------------------------- scroll reveal (opt-in)
+   العناصر دي بتتحط عليها كلاس .yp-reveal من animations.js بس. */
+html.yp-anim .yp-reveal {
+  opacity: 0;
+  transform: translateY(var(--yp-dist));
+}
+html.yp-anim .yp-reveal.in {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--yp-dur-mid) var(--yp-ease) var(--yp-delay, 0ms),
+    transform var(--yp-dur-mid) var(--yp-ease) var(--yp-delay, 0ms);
+}
+
+/* --------------------------------------------------- micro-interactions: أزرار */
+.yp-st-btn,
+.yp-t-btn,
+.yp-lib-btn,
+.yp-tools-cats button,
+.yp-t-tabs button,
+.yp-view-toggle button,
+.yp-st-tab,
+.yp-st-chip,
+.yp-st-pal,
+.yp-t-copy,
+.yp-proj-heart,
+.yp-sb-item,
+.yp-sb-subitem,
+.yp-sb-cathead,
+.yp-acc-btn,
+.yp-lib-heart,
+.btn,
+.nav-tab {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--yp-dur-fast) var(--yp-ease),
+    background-color var(--yp-dur-fast) var(--yp-ease),
+    border-color var(--yp-dur-fast) var(--yp-ease),
+    box-shadow var(--yp-dur-fast) var(--yp-ease),
+    opacity var(--yp-dur-fast) var(--yp-ease),
+    color var(--yp-dur-fast) var(--yp-ease);
+}
+
+/* --------------------------------------------------- micro-interactions: كروت */
+.yp-tool-card,
+.yp-lib-card,
+.yp-proj-card,
+.yp-st-card,
+.yp-acc-card,
+.view-section .card {
+  transition:
+    transform var(--yp-dur-mid) var(--yp-ease),
+    box-shadow var(--yp-dur-mid) var(--yp-ease),
+    border-color var(--yp-dur-mid) var(--yp-ease);
+}
+
+@media (hover: hover) {
+  .yp-st-btn:hover,
+  .yp-t-btn:hover,
+  .yp-lib-btn:hover,
+  .yp-tools-cats button:hover,
+  .yp-t-tabs button:hover,
+  .yp-view-toggle button:hover {
+    transform: translateY(var(--yp-lift));
+    box-shadow: 0 6px 18px #0000001f;
+  }
+  .yp-tool-card:hover,
+  .yp-lib-card:hover,
+  .yp-proj-card:hover {
+    transform: translateY(var(--yp-lift));
+    box-shadow: 0 10px 26px #0000001a;
+    border-color: #00000033;
+  }
+  .btn:hover {
+    transform: translateY(var(--yp-lift));
+    box-shadow: 0 6px 18px #0000001f;
+  }
+  .yp-proj-heart:hover,
+  .yp-lib-heart:hover { transform: scale(1.08); }
+  .yp-sb-item:hover,
+  .yp-sb-subitem:hover,
+  .yp-sb-cathead:hover { background-color: #ffffff12; }
+}
+
+.yp-st-btn:active,
+.yp-t-btn:active,
+.yp-lib-btn:active,
+.yp-tools-cats button:active,
+.yp-t-tabs button:active,
+.yp-view-toggle button:active,
+.btn:active,
+.yp-sb-item:active,
+.yp-sb-subitem:active {
+  transform: scale(var(--yp-press));
+  box-shadow: none;
+  transition-duration: 60ms;
+}
+
+/* القلب بيتنبض لما يتضغط */
+.yp-proj-heart:active,
+.yp-lib-heart:active { animation: yp-heart var(--yp-dur-mid) var(--yp-ease) both; }
+
+/* --------------------------------------------- التبويب النشط: خط بيطلع للآخر */
+.yp-st-tab { position: relative; }
+.yp-st-tab.on::after {
+  content: "";
+  position: absolute;
+  inset-inline: 12px;
+  bottom: -7px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: .45;
+  transform-origin: center;
+  animation: yp-grow var(--yp-dur-mid) var(--yp-ease-out) both;
+}
+
+/* --------------------------------------- الشريط الجانبي: فتح/قفل ناعم للفروع
+   الموديول بيفتح بـ display:flex، فالحركة بتتعمل على العنصر نفسه لما يظهر. */
+.yp-sb-sub.on,
+.yp-sb-sub2.on {
+  animation: yp-fade-up var(--yp-dur-fast) var(--yp-ease-out) both;
+}
+.yp-sb-cathead .chev,
+.yp-sb-item .chev {
+  transition: transform var(--yp-dur-fast) var(--yp-ease);
+  transform-origin: center;
+}
+.yp-sb-cathead[aria-expanded="true"] .chev,
+.yp-sb-item[aria-expanded="true"] .chev,
+.yp-sb-cathead.open .chev,
+.yp-sb-item.open .chev { transform: rotate(90deg); }
+
+/* --------------------------------------------- الأرقام في نتايج الحاسبات */
+.yp-counting { animation: yp-count-pop var(--yp-dur-mid) var(--yp-ease) both; display: inline-block; }
+[data-yp-anim] { font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------------------------- الحالات */
+.yp-skel {
+  height: 12px;
+  border-radius: 8px;
+  margin: 7px 0;
+  background: linear-gradient(90deg, #00000010 25%, #00000022 37%, #00000010 63%);
+  background-size: 200% 100%;
+  animation: yp-shimmer 1.15s linear infinite;
+}
+.yp-skel.tall { height: 34px; }
+.yp-skel.w70 { width: 70%; }
+.yp-skel.w45 { width: 45%; }
+
+.yp-empty-state {
+  padding: 18px 14px;
+  border: 1px dashed #00000033;
+  border-radius: 12px;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.8;
+  opacity: .78;
+}
+.yp-empty-state b { display: block; font-size: 13.5px; margin-bottom: 3px; }
+
+.yp-err {
+  border: 1px solid #dc262655;
+  background: #dc26260f;
+  color: #b91c1c;
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 12.5px;
+  line-height: 1.8;
+  animation: yp-fade-in var(--yp-dur-fast) var(--yp-ease) both;
+}
+.yp-err b { display: block; margin-bottom: 3px; }
+
+/* التوست الموحّد (animations.js) + توستات الموديول القديمة بنفس الحركة */
+.yp-toast {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 22px;
+  margin: auto;
+  width: max-content;
+  max-width: 90vw;
+  background: #151515;
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  line-height: 1.6;
+  z-index: 99999;
+  box-shadow: 0 12px 32px #0006;
+  pointer-events: none;
+  animation: yp-toast-in var(--yp-dur-mid) var(--yp-ease-out) both;
+}
+.yp-toast.ok { background: #15803d; }
+.yp-toast.err { background: #b91c1c; }
+.yp-toast.out {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity var(--yp-dur-fast) var(--yp-ease), transform var(--yp-dur-fast) var(--yp-ease);
+}
+.yp-st-toast.show,
+.yp-lib-toast.show {
+  animation: yp-toast-in var(--yp-dur-fast) var(--yp-ease-out) both;
+}
+
+/* --------------------------------------------------- تركيز واضح بالكيبورد */
+:focus-visible {
+  outline: var(--yp-ring-w) solid var(--yp-ring);
+  outline-offset: 2px;
+}
+.yp-st-btn:focus-visible,
+.yp-t-btn:focus-visible,
+.yp-lib-btn:focus-visible,
+.yp-sb-item:focus-visible,
+.yp-sb-subitem:focus-visible,
+.yp-sb-cathead:focus-visible,
+.yp-tool-card:focus-visible { outline-offset: 3px; }
+
+/* ------------------------------------------- تنظيف السكرول (بدون jank) */
+.yp-st-tabs { scroll-padding-inline: 12px; }
+.yp-sb-item,
+.yp-sb-subitem,
+.yp-sb-cathead,
+.yp-tool-card,
+.yp-lib-card { scroll-margin-block: 14px; }
+
+/* ---------------------------------- احترام تقليل الحركة: كله بيقف تمامًا */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --yp-intensity: 0;
+    --yp-dur-fast: 1ms;
+    --yp-dur-mid: 1ms;
+    --yp-dur-slow: 1ms;
+    --yp-stagger: 0ms;
+    --yp-dist: 0px;
+    --yp-lift: 0px;
+  }
+  html.yp-anim .yp-reveal,
+  html.yp-anim .yp-reveal.in {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+  .yp-skel { animation: none !important; }
+  .yp-st-btn:hover,
+  .yp-t-btn:hover,
+  .yp-lib-btn:hover,
+  .yp-tool-card:hover,
+  .yp-lib-card:hover,
+  .yp-proj-card:hover,
+  .yp-st-btn:active,
+  .yp-t-btn:active,
+  .btn:active,
+  .btn:hover { transform: none !important; }
+}
