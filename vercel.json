@@ -2,7 +2,7 @@
   "functions": {
     "api/chat.js": { "maxDuration": 60 }
   },
-  "rewrites": [
-    { "source": "/", "destination": "/intro.html" }
+  "redirects": [
+    { "source": "/", "destination": "/intro.html", "permanent": false }
   ]
 }
