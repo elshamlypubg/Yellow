@@ -721,3 +721,13 @@ html[data-yp-3d-live="on"] [data-yp-bar] i { transform-origin: right center; ani
 .yp-lite .yp-particle,
 .yp-lite .hero-banner::before,
 .yp-lite .yp-st-head::before { animation: none !important; }
+
+/* ==========================================================================
+   إصلاح: منع السكرول الأفقي (4px كانت جاية من القائمة الجانبية المخفية)
+   overflow-x: clip مش hidden — مابيعملش scroll container، فـ position:sticky
+   و fixed والـtransforms (الميل 3D) شغالين زي ما هم.
+   ========================================================================== */
+html { overflow-x: clip; }
+@supports not (overflow: clip) {
+  html { overflow-x: hidden; }
+}
