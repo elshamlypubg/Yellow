@@ -3728,12 +3728,1133 @@ ${wa ? '<a class="wa-float" id="waFloat" href="https://wa.me/' + wa + '" target=
       { name: 'README.txt', data: b.readme }
     ]); },
     snapshot: projectSnapshot,
+    buildFor: snap => {
+      const keep = projectSnapshot();
+      const keepId = state.projectId, keepName = state.projectName;
+      applySnapshot(snap);
+      state.built = null;
+      const out = buildSite();
+      applySnapshot(keep);
+      state.projectId = keepId; state.projectName = keepName;
+      state.built = null;
+      return out;
+    },
+    zipFor: b => zipStore([
+      { name: 'index.html', data: b.html },
+      { name: 'style.css', data: b.css },
+      { name: 'script.js', data: b.js },
+      { name: 'README.txt', data: b.readme }
+    ]),
+    sampleItems: sampleItems,
+    types: TYPES,
+    palettes: PALETTES,
+    templates: TEMPLATES,
     apply: applySnapshot,
     tab: id => { state.tab = id; renderAll(); },
     previewDoc: previewDoc
   };
 
 })();
+
+  </script>
+  <script>
+/* ==========================================================================
+   Yellow Pro — مكتبة المشاريع الجاهزة + القائمة الجانبية + الحسابات
+   وحدة مستقلة بتحقن نفسها في الصفحة: قائمة جانبية، قسم "المشاريع الجاهزة"
+   (مكتبة مواقع كاملة قابلة للتنزيل)، وقسم "حسابي" (تسجيل/دخول).
+   ========================================================================== */
+(() => {
+  'use strict';
+
+  /* ⚠️ املأ القيم دي من Firebase Console وبس — مفيش أي تعديل تاني مطلوب.
+     سيبها فاضية وده بيشغّل "الوضع التجريبي" (الحساب على جهازك بس). */
+  const FIREBASE_CONFIG = {
+    apiKey: '',
+    authDomain: '',
+    databaseURL: '',
+    projectId: '',
+    storageBucket: '',
+    messagingSenderId: '',
+    appId: ''
+  };
+  const FIREBASE_VERSION = '10.12.2';
+
+  const doc = document;
+  const body = doc.body;
+  const LS = {
+    fav: 'yp_lib_favorites_v1',
+    dl: 'yp_lib_downloads_v1',
+    user: 'yp_auth_user_v1',
+    users: 'yp_auth_users_v1'
+  };
+
+  const esc = s => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  const readJson = (k, d) => {
+    try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; }
+    catch (e) { return d; }
+  };
+  const writeJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const uid = () => 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+  function toast(msg, kind) {
+    let el = doc.getElementById('yp-lib-toast');
+    if (!el) {
+      el = doc.createElement('div');
+      el.id = 'yp-lib-toast';
+      el.className = 'yp-lib-toast';
+      body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.className = 'yp-lib-toast show' + (kind ? ' ' + kind : '');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => { el.className = 'yp-lib-toast'; }, 2800);
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = doc.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.rel = 'noopener';
+    body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2500);
+  }
+
+  const slug = s => (s || 'site').toString().trim()
+    .replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '-').slice(0, 60) || 'site';
+
+  /* ------------------------------------------------------------------------
+     ستايل القائمة الجانبية والمكتبة والحساب
+     ------------------------------------------------------------------------ */
+  const CSS = `
+:root{--yp-lib-acc:#f5b301}
+.yp-sb-fab{position:fixed;bottom:18px;right:18px;z-index:9200;width:54px;height:54px;border-radius:50%;border:0;cursor:pointer;
+  background:linear-gradient(135deg,#f5b301,#ffd75e);color:#151515;font-size:22px;line-height:1;display:grid;place-items:center;
+  box-shadow:0 10px 26px #0006,0 0 0 1px #00000022;transition:transform .18s}
+.yp-sb-fab:hover{transform:translateY(-2px) scale(1.03)}
+.yp-sb-fab .dot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#16a34a;border:2px solid #151515}
+.yp-sb-scrim{position:fixed;inset:0;background:#0000007a;z-index:9210;opacity:0;pointer-events:none;transition:opacity .2s}
+.yp-sb-scrim.on{opacity:1;pointer-events:auto}
+.yp-sb{position:fixed;top:0;right:0;bottom:0;width:272px;max-width:86vw;background:#0f1218;color:#e9eef6;z-index:9220;
+  transform:translateX(105%);transition:transform .26s cubic-bezier(.2,.7,.3,1);display:flex;flex-direction:column;
+  border-inline-start:1px solid #ffffff14;box-shadow:-14px 0 40px #0008;direction:rtl}
+.yp-sb.open{transform:none}
+.yp-sb-head{display:flex;align-items:center;gap:8px;padding:14px 14px 10px;border-bottom:1px solid #ffffff12}
+.yp-sb-logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#f5b301,#ffd75e);color:#151515;display:grid;place-items:center;font-weight:900}
+.yp-sb-title{font-size:14px;font-weight:800;line-height:1.3}
+.yp-sb-sub{font-size:11px;opacity:.6}
+.yp-sb-x{margin-inline-start:auto;background:#ffffff12;border:0;color:#fff;width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:15px}
+.yp-sb-nav{padding:10px;display:flex;flex-direction:column;gap:6px;overflow:auto;flex:1}
+.yp-sb-item{display:flex;align-items:center;gap:9px;padding:11px 12px;border-radius:10px;border:1px solid transparent;background:transparent;
+  color:#e9eef6;font:inherit;font-size:13.5px;text-align:start;cursor:pointer;width:100%}
+.yp-sb-item:hover{background:#ffffff0f}
+.yp-sb-item.on{background:linear-gradient(135deg,#f5b301,#ffd75e);color:#151515;font-weight:800}
+.yp-sb-item .ico{font-size:16px}
+.yp-sb-item .badge{margin-inline-start:auto;font-size:10.5px;background:#ffffff1f;padding:2px 7px;border-radius:999px}
+.yp-sb-item.on .badge{background:#00000022}
+.yp-sb-foot{padding:10px 14px 14px;border-top:1px solid #ffffff12;font-size:11px;opacity:.6;line-height:1.6}
+.yp-sb-foot a{color:#f5b301}
+
+/* ===== أقسام جديدة ===== */
+.view-section#view-library, .view-section#view-account{padding:0}
+.yp-lib{font-family:inherit;direction:rtl}
+.yp-lib h2{margin:0 0 6px;font-size:22px}
+.yp-lib .lead{font-size:13px;opacity:.72;margin:0 0 14px;line-height:1.8}
+.yp-lib-card{background:#00000008;border:1px solid #00000022;border-radius:14px;padding:14px;margin-bottom:14px}
+.yp-lib-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.yp-lib-bar input[type=search],.yp-lib-bar select{flex:1 1 130px;min-width:120px;padding:9px 11px;border-radius:10px;border:1px solid #00000026;background:#ffffff0a;color:inherit;font:inherit;font-size:13px}
+.yp-lib-bar .yp-lib-btn{border:1px solid #00000026;background:#00000008;color:inherit;border-radius:10px;padding:9px 12px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.yp-lib-bar .yp-lib-btn.on{background:var(--yp-lib-acc);color:#151515;border-color:transparent;font-weight:800}
+.yp-lib-count{font-size:12px;opacity:.65;margin:0 0 10px}
+.yp-lib-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.yp-proj{border:1px solid #00000022;border-radius:14px;overflow:hidden;background:#00000006;display:flex;flex-direction:column}
+.yp-proj-thumb{position:relative;height:186px;overflow:hidden;background:#fff;cursor:pointer}
+.yp-proj-thumb iframe{border:0;position:absolute;top:0;right:0;transform-origin:top right;pointer-events:none;background:#fff}
+.yp-proj-thumb .ph{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;color:#5b6472;background:#eef1f6}
+.yp-proj-heart{position:absolute;top:8px;left:8px;width:30px;height:30px;border-radius:50%;border:0;background:#ffffffdd;cursor:pointer;font-size:15px;line-height:1;display:grid;place-items:center;box-shadow:0 2px 8px #0003;z-index:2}
+.yp-proj-heart.on{background:#ffe1ea}
+.yp-proj-tag{position:absolute;bottom:8px;right:8px;background:#0f1218cc;color:#fff;font-size:10.5px;padding:3px 8px;border-radius:999px;z-index:2}
+.yp-proj-body{padding:10px;display:flex;flex-direction:column;gap:6px;flex:1}
+.yp-proj-name{font-size:13.5px;font-weight:800;margin:0}
+.yp-proj-meta{font-size:11px;opacity:.66;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.yp-swatch{width:9px;height:9px;border-radius:50%;display:inline-block;border:1px solid #00000033}
+.yp-proj-acts{display:flex;gap:5px;margin-top:auto;flex-wrap:wrap}
+.yp-proj-acts button{border:1px solid #00000026;background:#00000008;color:inherit;border-radius:8px;padding:7px 9px;font:inherit;font-size:11.5px;cursor:pointer}
+.yp-proj-acts button.acc{background:var(--yp-lib-acc);color:#151515;border-color:transparent;font-weight:800}
+.yp-proj-acts button.dl-on{background:#2563eb;color:#fff;border-color:transparent}
+.yp-dl-menu{display:none;gap:5px;flex-wrap:wrap;padding-top:6px;border-top:1px dashed #00000022;margin-top:4px}
+.yp-dl-menu.on{display:flex}
+.yp-empty{padding:24px;text-align:center;font-size:13px;opacity:.7}
+
+/* ===== مودال معاينة المشروع ===== */
+.yp-modal{position:fixed;inset:0;background:#000000a8;z-index:9400;display:none;place-items:center;padding:12px}
+.yp-modal.on{display:grid}
+.yp-modal-box{background:#0f1218;color:#e9eef6;border-radius:16px;width:min(980px,96vw);height:min(88vh,900px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #ffffff1f}
+.yp-modal-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #ffffff14;font-size:13px}
+.yp-modal-head b{font-size:13.5px}
+.yp-modal-head .x{margin-inline-start:auto;background:#ffffff12;border:0;color:#fff;width:30px;height:30px;border-radius:8px;cursor:pointer}
+.yp-modal-body{flex:1;background:#fff;overflow:auto}
+.yp-modal-body iframe{width:100%;height:100%;border:0;display:block}
+
+/* ===== الحساب ===== */
+.yp-acc{max-width:520px;margin:0 auto}
+.yp-acc-card{background:#00000008;border:1px solid #00000022;border-radius:14px;padding:16px}
+.yp-acc-banner{font-size:12px;padding:9px 12px;border-radius:10px;background:#f59e0b22;border:1px solid #f59e0b66;margin-bottom:12px;line-height:1.7}
+.yp-acc-field{display:block;margin-bottom:10px}
+.yp-acc-field span{display:block;font-size:12px;opacity:.75;margin-bottom:4px}
+.yp-acc-field input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #00000026;background:#ffffff0a;color:inherit;font:inherit;font-size:13.5px;box-sizing:border-box}
+.yp-acc-btn{border:0;border-radius:10px;padding:11px 16px;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;background:var(--yp-lib-acc);color:#151515;width:100%;margin-top:4px}
+.yp-acc-btn.ghost{background:#00000010;color:inherit;border:1px solid #00000026;font-weight:600}
+.yp-acc-btn.danger{background:#dc2626;color:#fff}
+.yp-acc-tabs{display:flex;gap:6px;margin-bottom:12px}
+.yp-acc-tabs button{flex:1;border:1px solid #00000026;background:#00000008;color:inherit;border-radius:10px;padding:9px;font:inherit;font-size:13px;cursor:pointer}
+.yp-acc-tabs button.on{background:var(--yp-lib-acc);color:#151515;border-color:transparent;font-weight:800}
+.yp-acc-msg{font-size:12.5px;margin:8px 0 0;line-height:1.7}
+.yp-acc-msg.ok{color:#16a34a}
+.yp-acc-msg.bad{color:#dc2626}
+.yp-acc-row{display:flex;gap:8px;align-items:center;font-size:13px;padding:8px 0;border-bottom:1px dashed #00000022}
+.yp-acc-row .k{opacity:.65;min-width:90px;font-size:12px}
+.yp-pill{font-size:11px;padding:3px 9px;border-radius:999px;background:#16a34a22;border:1px solid #16a34a66;color:#16a34a}
+.yp-pill.warn{background:#f59e0b22;border-color:#f59e0b66;color:#b45309}
+.yp-lib-toast{position:fixed;inset-inline:0;bottom:26px;margin:auto;width:max-content;max-width:88vw;background:#151515;color:#fff;
+  padding:10px 16px;border-radius:999px;font-size:13px;opacity:0;transform:translateY(14px);transition:.22s;pointer-events:none;z-index:9600}
+.yp-lib-toast.show{opacity:1;transform:none}
+.yp-lib-toast.err{background:#b91c1c}
+@media (max-width:520px){
+  .yp-lib-grid{grid-template-columns:1fr}
+  .yp-proj-thumb{height:200px}
+}
+`;
+
+  /* ------------------------------------------------------------------------
+     القائمة الجانبية + الأقسام الجديدة
+     ------------------------------------------------------------------------ */
+  const NAV = [
+    { id: 'home', label: 'الرئيسية', icon: '🏠', target: 'challenge' },
+    { id: 'library', label: 'المشاريع الجاهزة', icon: '📦', target: 'library' },
+    { id: 'programming', label: 'البرمجة', icon: '🛠️', target: 'programming' },
+    { id: 'challenge', label: 'تحدي الرجل الأصفر', icon: '🏆', target: 'challenge' },
+    { id: 'account', label: 'حسابي', icon: '👤', target: 'account' }
+  ];
+
+  function mountChrome() {
+    const style = doc.createElement('style');
+    style.id = 'yp-lib-css';
+    style.textContent = CSS;
+    doc.head.appendChild(style);
+
+    /* الأقسام: بنضيفها جوه <main> بعد أقسامه من غير ما نلمسها */
+    const main = doc.querySelector('main.container') || doc.querySelector('main');
+    if (main && !doc.getElementById('view-library')) {
+      const lib = doc.createElement('section');
+      lib.className = 'view-section';
+      lib.id = 'view-library';
+      lib.innerHTML = '<div class="yp-lib" id="yp-lib-root"></div>';
+      main.appendChild(lib);
+
+      const acc = doc.createElement('section');
+      acc.className = 'view-section';
+      acc.id = 'view-account';
+      acc.innerHTML = '<div class="yp-lib"><div class="yp-acc" id="yp-acc-root"></div></div>';
+      main.appendChild(acc);
+    }
+
+    /* زرار الفتح */
+    if (!doc.getElementById('yp-sb-fab')) {
+      const fab = doc.createElement('button');
+      fab.id = 'yp-sb-fab';
+      fab.className = 'yp-sb-fab';
+      fab.type = 'button';
+      fab.setAttribute('aria-label', 'القائمة');
+      fab.innerHTML = '☰<span class="dot" id="yp-sb-dot"></span>';
+      body.appendChild(fab);
+
+      const scrim = doc.createElement('div');
+      scrim.className = 'yp-sb-scrim';
+      scrim.id = 'yp-sb-scrim';
+      body.appendChild(scrim);
+
+      const sb = doc.createElement('aside');
+      sb.className = 'yp-sb';
+      sb.id = 'yp-sb';
+      sb.setAttribute('aria-label', 'القائمة الجانبية');
+      sb.innerHTML = `
+        <div class="yp-sb-head">
+          <div class="yp-sb-logo">⚡</div>
+          <div>
+            <div class="yp-sb-title">Yellow Pro</div>
+            <div class="yp-sb-sub">قائمة سريعة</div>
+          </div>
+          <button class="yp-sb-x" type="button" id="yp-sb-close" aria-label="إغلاق">✕</button>
+        </div>
+        <nav class="yp-sb-nav">
+          ${NAV.map(n => `<button class="yp-sb-item" type="button" data-nav="${n.target}" data-key="${n.id}">
+            <span class="ico">${n.icon}</span><span>${n.label}</span>
+            ${n.id === 'library' ? '<span class="badge">14</span>' : ''}
+            ${n.id === 'account' ? '<span class="badge" id="yp-sb-acc">دخول</span>' : ''}
+          </button>`).join('')}
+        </nav>
+        <div class="yp-sb-foot">
+          كل الأقسام بتشتغل من غير إنترنت، والحساب بيتحفظ على جهازك في الوضع التجريبي.<br />
+          <a href="#yp-lib-root" data-nav="library">افتح مكتبة المشاريع →</a>
+        </div>`;
+      body.appendChild(sb);
+    }
+  }
+
+  function openSidebar(on) {
+    const sb = doc.getElementById('yp-sb');
+    const scrim = doc.getElementById('yp-sb-scrim');
+    if (!sb) return;
+    sb.classList.toggle('open', !!on);
+    if (scrim) scrim.classList.toggle('on', !!on);
+  }
+
+  /* تبديل القسم: بنستخدم switchView بتاع الصفحة لو موجود، وإلا بنقلب الكلاس بنفسنا */
+  function activateSection(name) {
+    try {
+      if (typeof window.switchView === 'function') window.switchView(name);
+    } catch (e) { /* دالة الصفحة ممكن تكون مش موجودة */ }
+    const sections = doc.querySelectorAll('.view-section');
+    let found = false;
+    sections.forEach(s => {
+      const on = s.id === 'view-' + name;
+      if (on) found = true;
+      s.classList.toggle('active', on);
+    });
+    if (!found) {
+      const first = doc.querySelector('.view-section');
+      if (first) first.classList.add('active');
+    }
+    doc.querySelectorAll('.yp-sb-item').forEach(b => {
+      const t = b.getAttribute('data-nav');
+      b.classList.toggle('on', t === name);
+    });
+    const navTabs = doc.querySelectorAll('.nav-tab');
+    navTabs.forEach(t => t.classList.remove('active'));
+    const map = { programming: 'tab-programming', challenge: 'tab-challenge', 'sidebar-tools': 'tab-sidebar-tools' };
+    if (map[name]) {
+      const el = doc.getElementById(map[name]);
+      if (el) el.classList.add('active');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  /* ------------------------------------------------------------------------
+     بيانات المشاريع الجاهزة — 14 موقع كامل مبني من نفس محرّك الاستوديو
+     ------------------------------------------------------------------------ */
+  const SNAP_DEFAULTS = {
+    tab: 'ui', type: 'store', template: 'classic', name: '', tagline: '', taglineEn: '',
+    logoText: '', logoData: '', about: '', aboutEn: '', address: '',
+    sections: { hero: true, items: true, about: true, features: true, testimonials: true, pricing: true, faq: true, contact: true, map: true, footer: true },
+    items: [], palette: 0, font: 0, radius: 14, spacing: 'normal', width: 1080, dark: false,
+    anim: { preset: 'calm', reveal: true, hover: 'lift', hero: 'up', speed: 'normal' },
+    pay: {
+      methods: { cod: true, vodafone: false, instapay: false, bank: false, link: false, whatsapp: true },
+      values: { cod: '', vodafone: '', instapay: '', bank: '', link: '', whatsapp: '201002240020' },
+      shipping: 'الشحن 40 ج.م — مجاناً فوق 500 ج.م',
+      coupon: { code: '', type: 'percent', value: 0 }
+    },
+    seo: { title: '', desc: '' }, lang: 'ar', nav: {}
+  };
+
+  const PROJECTS = [
+    { id: 'p01', name: 'بيت القطن', en: 'Cotton House', type: 'store', template: 'boutique', palette: 9, font: 0, lang: 'ar',
+      tagline: 'قطن مصري، قصة حديثة', taglineEn: 'Egyptian cotton, modern cut', dark: false,
+      keywords: 'ملابس قطن متجر أزياء لبس', radius: 16, coupon: { code: 'COTTON10', type: 'percent', value: 10 } },
+    { id: 'p02', name: 'طاجن', en: 'Tagen', type: 'restaurant', template: 'warm', palette: 13, font: 2, lang: 'ar',
+      tagline: 'طعم البيت في طبق', taglineEn: 'Home taste on a plate', dark: false,
+      keywords: 'مطعم أكل منيو توصيل', radius: 12, coupon: { code: 'TAJIN15', type: 'percent', value: 15 } },
+    { id: 'p03', name: 'قهوة وحكاية', en: 'Coffee & Story', type: 'restaurant', template: 'gradient', palette: 12, font: 1, lang: 'ar',
+      tagline: 'كافيه بحكاية، وبن محمّص عندنا', taglineEn: 'A cafe with a story', dark: false,
+      keywords: 'كافيه قهوة بن حلويات', radius: 20, coupon: { code: 'COFFEE20', type: 'fixed', value: 20 } },
+    { id: 'p04', name: 'استوديو نور', en: 'Nour Studio', type: 'portfolio', template: 'magazine', palette: 15, font: 2, lang: 'ar',
+      tagline: 'تصميم بيحل مشكلة', taglineEn: 'Design that solves a problem', dark: false,
+      keywords: 'بورتفوليو تصميم مصمم أعمال', radius: 8, coupon: { code: '', type: 'percent', value: 0 } },
+    { id: 'p05', name: 'مدار', en: 'Madar', type: 'company', template: 'tech', palette: 8, font: 4, lang: 'ar',
+      tagline: 'بنرتب اللي مش مرتب', taglineEn: 'We tidy what is not', dark: true,
+      keywords: 'شركة خدمات استشارات أعمال', radius: 6, coupon: { code: '', type: 'percent', value: 0 } },
+    { id: 'p06', name: 'مركز الرحمة', en: 'Rahma Center', type: 'clinic', template: 'soft', palette: 6, font: 0, lang: 'ar',
+      tagline: 'رعاية قريبة منك', taglineEn: 'Care close to you', dark: false,
+      keywords: 'عيادة طبيب أسنان مركز طبي', radius: 22, coupon: { code: '', type: 'percent', value: 0 } },
+    { id: 'p07', name: 'أكاديمية البداية', en: 'Start Academy', type: 'course', template: 'classic', palette: 1, font: 1, lang: 'ar',
+      tagline: 'اتعلم من الصفر بخطوات واضحة', taglineEn: 'Learn from zero, step by step', dark: false,
+      keywords: 'كورس تعليم تدريب أكاديمية', radius: 14, coupon: { code: 'LEARN25', type: 'percent', value: 25 } },
+    { id: 'p08', name: 'دار العقارية', en: 'Dar Realty', type: 'realestate', template: 'grid', palette: 14, font: 0, lang: 'ar',
+      tagline: 'وحدات بمستندات سليمة', taglineEn: 'Units with clean paperwork', dark: false,
+      keywords: 'عقارات شقق فيلا مكاتب', radius: 4, coupon: { code: '', type: 'percent', value: 0 } },
+    { id: 'p09', name: 'ليلة', en: 'Layla Events', type: 'events', template: 'bold', palette: 10, font: 3, lang: 'ar',
+      tagline: 'مناسبة تفضل في الذاكرة', taglineEn: 'A night worth remembering', dark: true,
+      keywords: 'مناسبات أفراح تنظيم حفلات', radius: 10, coupon: { code: 'EVENT50', type: 'fixed', value: 50 } },
+    { id: 'p10', name: 'فورمة', en: 'Forma Gym', type: 'gym', template: 'dark', palette: 4, font: 3, lang: 'ar',
+      tagline: 'تمرين منظم ومدرب معاك', taglineEn: 'Structured training, coach beside you', dark: true,
+      keywords: 'جيم لياقة رياضة تدريب', radius: 12, coupon: { code: 'GYM30', type: 'percent', value: 30 } },
+    { id: 'p11', name: 'لمسة', en: 'Lamsa Salon', type: 'salon', template: 'minimal', palette: 5, font: 7, lang: 'ar',
+      tagline: 'ميعادك محجوز ووقتك محترم', taglineEn: 'Your slot is booked, your time respected', dark: false,
+      keywords: 'صالون بيوتي شعر أظافر', radius: 24, coupon: { code: '', type: 'percent', value: 0 } },
+    { id: 'p12', name: 'Velvet Store', en: 'Velvet Store', type: 'store', template: 'split', palette: 3, font: 1, lang: 'en',
+      tagline: 'Pieces worth keeping', taglineEn: 'Pieces worth keeping', dark: false,
+      keywords: 'store fashion shop english', radius: 18, coupon: { code: 'VELVET10', type: 'percent', value: 10 } },
+    { id: 'p13', name: 'Green Leaf Cafe', en: 'Green Leaf Cafe', type: 'restaurant', template: 'split', palette: 2, font: 6, lang: 'en',
+      tagline: 'Fresh plates, fair prices', taglineEn: 'Fresh plates, fair prices', dark: false,
+      keywords: 'cafe restaurant menu english', radius: 16, coupon: { code: 'LEAF5', type: 'fixed', value: 5 } },
+    { id: 'p14', name: 'Mint Dental', en: 'Mint Dental', type: 'clinic', template: 'minimal', palette: 11, font: 1, lang: 'en',
+      tagline: 'Gentle dental care', taglineEn: 'Gentle dental care', dark: false,
+      keywords: 'clinic dental dentist english', radius: 20, coupon: { code: '', type: 'percent', value: 0 } }
+  ];
+
+  const TYPE_LABEL = {
+    store: 'متجر', restaurant: 'مطعم / كافيه', portfolio: 'بورتفوليو', company: 'شركة',
+    clinic: 'عيادة', course: 'كورس', realestate: 'عقارات', events: 'مناسبات', gym: 'جيم', salon: 'صالون'
+  };
+  const TPL_LABEL = {
+    classic: 'كلاسيك', split: 'سبليت', minimal: 'مينيمال', bold: 'جرئ', soft: 'ناعم', magazine: 'مجلة',
+    dark: 'ليلي', boutique: 'بوتيك', tech: 'تقني', warm: 'دافي', gradient: 'متدرج', grid: 'شبكي'
+  };
+  const PAL_LABEL = ['أصفر', 'أزرق', 'أخضر', 'بنفسجي', 'أحمر', 'وردي', 'تركواز', 'برتقالي', 'كحلي', 'زيتوني', 'خمري', 'نعناعي', 'ذهبي', 'بني', 'رمادي', 'فحمي'];
+  const PAL_HEX = ['#f5b301', '#2563eb', '#16a34a', '#7c3aed', '#dc2626', '#db2777', '#0d9488', '#ea580c', '#1e3a8a', '#4d7c0f', '#9f1239', '#059669', '#b8860b', '#92400e', '#475569', '#111827'];
+
+  function snapshotFor(p) {
+    const s = JSON.parse(JSON.stringify(SNAP_DEFAULTS));
+    s.type = p.type;
+    s.template = p.template;
+    s.palette = p.palette;
+    s.font = p.font;
+    s.lang = p.lang;
+    s.name = p.name;
+    s.tagline = p.tagline;
+    s.taglineEn = p.taglineEn || p.tagline;
+    s.radius = p.radius == null ? 14 : p.radius;
+    s.dark = !!p.dark;
+    s.anim = { preset: p.dark ? 'bold' : 'calm', reveal: true, hover: p.type === 'store' ? 'zoom' : 'lift', hero: 'up', speed: 'normal' };
+    s.pay = JSON.parse(JSON.stringify(SNAP_DEFAULTS.pay));
+    s.pay.coupon = p.coupon ? { code: p.coupon.code, type: p.coupon.type, value: p.coupon.value } : { code: '', type: 'percent', value: 0 };
+    if (p.type === 'restaurant' || p.type === 'store' || p.type === 'salon') {
+      s.pay.methods.vodafone = true;
+      s.pay.values.vodafone = '01012345678';
+    }
+    if (p.type === 'company' || p.type === 'realestate' || p.type === 'events' || p.type === 'course') {
+      s.pay.methods.bank = true;
+      s.pay.values.bank = 'EG38 0019 0005 0000 0002 6325 4';
+      s.pay.methods.instapay = true;
+      s.pay.values.instapay = 'pay@instapay';
+    }
+    s.seo = {
+      title: p.name + ' — ' + p.tagline,
+      desc: p.tagline + '. ' + (TYPE_LABEL[p.type] || '') + ' — صفحة كاملة قابلة للتعديل من استوديو المواقع.'
+    };
+    return s;
+  }
+
+  /* ------------------------------------------------------------------------
+     حالة المكتبة
+     ------------------------------------------------------------------------ */
+  const libState = { q: '', type: 'all', pal: 'all', lang: 'all', favOnly: false };
+  const buildCache = new Map();
+  let favorites = readJson(LS.fav, []);
+  let counters = readJson(LS.dl, {});
+  if (!Array.isArray(favorites)) favorites = [];
+  if (typeof counters !== 'object' || !counters) counters = {};
+
+  function builtFor(p) {
+    if (buildCache.has(p.id)) return buildCache.get(p.id);
+    let out = null;
+    try {
+      out = window.YP_STUDIO && window.YP_STUDIO.buildFor
+        ? window.YP_STUDIO.buildFor(snapshotFor(p))
+        : null;
+    } catch (e) { out = null; }
+    if (out) buildCache.set(p.id, out);
+    return out;
+  }
+
+  function isFav(id) { return favorites.indexOf(id) >= 0; }
+  function toggleFav(id) {
+    const i = favorites.indexOf(id);
+    if (i >= 0) favorites.splice(i, 1); else favorites.push(id);
+    writeJson(LS.fav, favorites);
+    return i < 0;
+  }
+  function bumpDownload(id) {
+    counters[id] = (counters[id] || 0) + 1;
+    writeJson(LS.dl, counters);
+  }
+
+  function filteredProjects() {
+    const q = libState.q.trim().toLowerCase();
+    return PROJECTS.filter(p => {
+      if (libState.type !== 'all' && p.type !== libState.type) return false;
+      if (libState.pal !== 'all' && String(p.palette) !== libState.pal) return false;
+      if (libState.lang !== 'all' && p.lang !== libState.lang) return false;
+      if (libState.favOnly && !isFav(p.id)) return false;
+      if (!q) return true;
+      const hay = [p.name, p.en, p.tagline, p.taglineEn, p.keywords, TYPE_LABEL[p.type], TPL_LABEL[p.template], PAL_LABEL[p.palette]]
+        .join(' ').toLowerCase();
+      return hay.indexOf(q) >= 0;
+    });
+  }
+
+  function cardHtml(p) {
+    const b = builtFor(p);
+    const dl = counters[p.id] || 0;
+    return `<article class="yp-proj" data-proj="${p.id}">
+  <div class="yp-proj-thumb" data-thumb="${p.id}">
+    <div class="ph">جاري تجهيز العيّنة…</div>
+    <span class="yp-proj-tag">${esc(TYPE_LABEL[p.type] || p.type)}</span>
+    <button class="yp-proj-heart ${isFav(p.id) ? 'on' : ''}" type="button" data-fav="${p.id}" aria-label="مفضلة" title="مفضلة">${isFav(p.id) ? '♥' : '♡'}</button>
+  </div>
+  <div class="yp-proj-body">
+    <h3 class="yp-proj-name">${esc(p.name)}</h3>
+    <div class="yp-proj-meta">
+      <span class="yp-swatch" style="background:${PAL_HEX[p.palette]}"></span>
+      <span>${esc(PAL_LABEL[p.palette])}</span>
+      <span>•</span><span>${esc(TPL_LABEL[p.template])}</span>
+      <span>•</span><span>${p.lang === 'en' ? 'English' : 'عربي'}</span>
+      <span>•</span><span>⬇ ${dl}</span>
+    </div>
+    <div class="yp-proj-acts">
+      <button class="acc" type="button" data-dl="${p.id}">⬇ تحميل</button>
+      <button type="button" data-preview="${p.id}">👁️ معاينة</button>
+      <button type="button" data-edit="${p.id}">✏️ تعديل في الاستوديو</button>
+      <span style="font-size:11px;opacity:.6;margin-inline-start:auto">${b ? (b.single.length / 1024).toFixed(0) + ' KB' : '—'}</span>
+    </div>
+    <div class="yp-dl-menu" data-menu="${p.id}">
+      <button type="button" data-download="html" data-id="${p.id}">ملف واحد (index.html)</button>
+      <button type="button" data-download="zip" data-id="${p.id}">مشروع ZIP (4 ملفات)</button>
+    </div>
+  </div>
+</article>`;
+  }
+
+  function libraryHtml() {
+    const list = filteredProjects();
+    const typeOpts = ['all'].concat(Object.keys(TYPE_LABEL)).map(t =>
+      `<option value="${t}" ${libState.type === t ? 'selected' : ''}>${t === 'all' ? 'كل الأنواع' : TYPE_LABEL[t]}</option>`).join('');
+    const palOpts = ['all'].concat(PAL_LABEL.map((_, i) => String(i))).map(v =>
+      `<option value="${v}" ${libState.pal === v ? 'selected' : ''}>${v === 'all' ? 'كل الألوان' : PAL_LABEL[Number(v)]}</option>`).join('');
+    return `
+<h2>📦 المشاريع الجاهزة</h2>
+<p class="lead">مكتبة مواقع كاملة — كل مشروع موقع حقيقي شغال، تقدر تعاينه وتنزّله ملف واحد أو مشروع ZIP كامل، أو تفتحه في الاستوديو وتعدّل عليه. كلهم مبنيين من نفس محرّك الاستوديو، يعني مفيش صور ولا سكرين شوتس.</p>
+<div class="yp-lib-card">
+  <div class="yp-lib-bar">
+    <input type="search" id="yp-lib-q" value="${esc(libState.q)}" placeholder="ابحث بالاسم أو النوع… (مثال: مطعم، متجر، cafe)" />
+    <select id="yp-lib-type">${typeOpts}</select>
+    <select id="yp-lib-pal">${palOpts}</select>
+    <select id="yp-lib-lang">
+      <option value="all" ${libState.lang === 'all' ? 'selected' : ''}>كل اللغات</option>
+      <option value="ar" ${libState.lang === 'ar' ? 'selected' : ''}>عربي</option>
+      <option value="en" ${libState.lang === 'en' ? 'selected' : ''}>English</option>
+    </select>
+    <button class="yp-lib-btn ${libState.favOnly ? 'on' : ''}" type="button" id="yp-lib-fav">❤️ المفضلة (${favorites.length})</button>
+    <button class="yp-lib-btn" type="button" id="yp-lib-reset">↺ إلغاء الفلاتر</button>
+  </div>
+  <p class="yp-lib-count">${list.length} من ${PROJECTS.length} مشروع${libState.favOnly ? ' — المفضلة بس' : ''}${libState.q ? ' — بحث: "' + esc(libState.q) + '"' : ''}</p>
+  <div class="yp-lib-grid" id="yp-lib-grid">
+    ${list.length ? list.map(cardHtml).join('') : '<div class="yp-empty">مفيش نتايج مطابقة — جرّب كلمة تانية أو الغِ الفلاتر.</div>'}
+  </div>
+</div>`;
+  }
+  /* ------------------------------------------------------------------------
+     رسم المكتبة + العيّنات المصغّرة (تحميل مؤجل)
+     ------------------------------------------------------------------------ */
+  const thumbObserver = ('IntersectionObserver' in window)
+    ? new IntersectionObserver(entries => {
+        entries.forEach(en => {
+          if (en.isIntersecting) {
+            loadThumb(en.target);
+            thumbObserver.unobserve(en.target);
+          }
+        });
+      }, { rootMargin: '200px' })
+    : null;
+
+  function thumbDoc(single) {
+    /* نفس الموقع بس من غير سكربت التشغيل — عيّنة مصغّرة أخف */
+    return String(single).replace(/<script>[\s\S]*?<\/script>/g, '');
+  }
+
+  function loadThumb(box) {
+    if (!box || box.getAttribute('data-loaded') === '1') return;
+    const id = box.getAttribute('data-thumb');
+    const p = PROJECTS.find(x => x.id === id);
+    if (!p) return;
+    const b = builtFor(p);
+    if (!b) { box.innerHTML = '<div class="ph">تعذر تجهيز العيّنة</div>'; return; }
+    box.setAttribute('data-loaded', '1');
+    const frame = doc.createElement('iframe');
+    frame.setAttribute('title', 'عيّنة ' + p.name);
+    frame.setAttribute('loading', 'lazy');
+    frame.setAttribute('scrolling', 'no');
+    frame.setAttribute('tabindex', '-1');
+    frame.style.width = '430px';
+    frame.style.height = '1200px';
+    frame.onload = () => scaleThumb(box, frame);
+    frame.srcdoc = thumbDoc(b.single);
+    const ph = box.querySelector('.ph');
+    if (ph) ph.remove();
+    box.insertBefore(frame, box.firstChild);
+    setTimeout(() => scaleThumb(box, frame), 400);
+  }
+
+  function scaleThumb(box, frame) {
+    const w = box.clientWidth || 240;
+    const h = box.clientHeight || 186;
+    const s = w / 430;
+    frame.style.width = '430px';
+    frame.style.height = Math.round(h / s) + 'px';
+    frame.style.transform = 'scale(' + s + ')';
+    frame.style.transformOrigin = 'top right';
+    frame.style.right = '0';
+    frame.style.left = 'auto';
+  }
+
+  function observeThumbs() {
+    const boxes = doc.querySelectorAll('[data-thumb]');
+    boxes.forEach(b => {
+      if (thumbObserver) thumbObserver.observe(b);
+      else loadThumb(b);
+    });
+  }
+
+  function updateGrid() {
+    const grid = doc.getElementById('yp-lib-grid');
+    if (!grid) return;
+    const list = filteredProjects();
+    grid.innerHTML = list.length ? list.map(cardHtml).join('')
+      : '<div class="yp-empty">مفيش نتايج مطابقة — جرّب كلمة تانية أو الغِ الفلاتر.</div>';
+    const count = doc.querySelector('.yp-lib-count');
+    if (count) count.textContent = list.length + ' من ' + PROJECTS.length + ' مشروع' +
+      (libState.favOnly ? ' — المفضلة بس' : '') + (libState.q ? ' — بحث: "' + libState.q + '"' : '');
+    const favBtn = doc.getElementById('yp-lib-fav');
+    if (favBtn) {
+      favBtn.classList.toggle('on', libState.favOnly);
+      favBtn.textContent = '❤️ المفضلة (' + favorites.length + ')';
+    }
+    observeThumbs();
+  }
+
+  function renderLibrary() {
+    const rootEl = doc.getElementById('yp-lib-root');
+    if (!rootEl) return;
+    rootEl.innerHTML = libraryHtml();
+    observeThumbs();
+  }
+
+  /* ------------------------------------------------------------------------
+     مودال المعاينة
+     ------------------------------------------------------------------------ */
+  function previewModal() {
+    let m = doc.getElementById('yp-prev-modal');
+    if (m) return m;
+    m = doc.createElement('div');
+    m.className = 'yp-modal';
+    m.id = 'yp-prev-modal';
+    m.innerHTML = `<div class="yp-modal-box">
+      <div class="yp-modal-head">
+        <b id="yp-prev-title">معاينة</b>
+        <span style="opacity:.6;font-size:11.5px" id="yp-prev-size"></span>
+        <button class="x" type="button" id="yp-prev-x" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="yp-modal-body"><iframe id="yp-prev-frame2" title="معاينة المشروع"></iframe></div>
+    </div>`;
+    body.appendChild(m);
+    return m;
+  }
+
+  function openPreview(p) {
+    const b = builtFor(p);
+    const m = previewModal();
+    m.classList.add('on');
+    const t = doc.getElementById('yp-prev-title');
+    if (t) t.textContent = p.name + ' — ' + (TYPE_LABEL[p.type] || '');
+    const s = doc.getElementById('yp-prev-size');
+    if (s) s.textContent = b ? (b.single.length / 1024).toFixed(0) + ' كيلوبايت • ' + p.lang.toUpperCase() : '';
+    const f = doc.getElementById('yp-prev-frame2');
+    if (f) f.srcdoc = b ? b.single : '<p style="font-family:sans-serif;padding:20px">تعذر توليد المشروع</p>';
+  }
+
+  function closePreview() {
+    const m = doc.getElementById('yp-prev-modal');
+    if (m) m.classList.remove('on');
+  }
+
+  /* ------------------------------------------------------------------------
+     التنزيل
+     ------------------------------------------------------------------------ */
+  function downloadProject(p, kind) {
+    const b = builtFor(p);
+    if (!b) { toast('تعذر توليد المشروع — جرّب تحديث الصفحة', 'err'); return; }
+    if (kind === 'zip') {
+      const blob = window.YP_STUDIO.zipFor(b);
+      downloadBlob(blob, slug(p.name) + '-site.zip');
+      toast('تم تنزيل مشروع ' + p.name + ' (ZIP — 4 ملفات)');
+    } else {
+      downloadBlob(new Blob([b.single], { type: 'text/html;charset=utf-8' }), slug(p.name) + '-index.html');
+      toast('تم تنزيل ' + p.name + ' (ملف واحد)');
+    }
+    bumpDownload(p.id);
+    const card = doc.querySelector('[data-proj="' + p.id + '"] .yp-proj-meta');
+    if (card) {
+      const spans = card.querySelectorAll('span');
+      if (spans.length) spans[spans.length - 1].textContent = '⬇ ' + (counters[p.id] || 0);
+    }
+  }
+
+  function editInStudio(p) {
+    const S = window.YP_STUDIO;
+    if (!S) { toast('الاستوديو مش محمّل', 'err'); return; }
+    if (!S.apply(snapshotFor(p))) { toast('تعذر فتح المشروع', 'err'); return; }
+    S.state.tab = 'ui';
+    S.state.built = null;
+    S.render();
+    activateSection('programming');
+    toast('تم فتح "' + p.name + '" في الاستوديو — عدّل عليه واحفظه باسمك');
+  }
+
+  /* ------------------------------------------------------------------------
+     أحداث المكتبة
+     ------------------------------------------------------------------------ */
+  let searchTimer = null;
+
+  function wireLibrary() {
+    doc.addEventListener('input', e => {
+      const el = e.target;
+      if (!el || el.id !== 'yp-lib-q') return;
+      libState.q = el.value || '';
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(updateGrid, 180);
+    });
+
+    doc.addEventListener('change', e => {
+      const el = e.target;
+      if (!el || !el.id) return;
+      if (el.id === 'yp-lib-type') { libState.type = el.value; updateGrid(); }
+      if (el.id === 'yp-lib-pal') { libState.pal = el.value; updateGrid(); }
+      if (el.id === 'yp-lib-lang') { libState.lang = el.value; updateGrid(); }
+    });
+
+    doc.addEventListener('click', e => {
+      const t = e.target;
+      if (!t || !t.closest) return;
+
+      if (t.closest('#yp-lib-fav')) { libState.favOnly = !libState.favOnly; updateGrid(); return; }
+      if (t.closest('#yp-lib-reset')) {
+        libState.q = ''; libState.type = 'all'; libState.pal = 'all'; libState.lang = 'all'; libState.favOnly = false;
+        renderLibrary();
+        return;
+      }
+      const fav = t.closest('[data-fav]');
+      if (fav) {
+        const id = fav.getAttribute('data-fav');
+        const on = toggleFav(id);
+        fav.textContent = on ? '♥' : '♡';
+        fav.classList.toggle('on', on);
+        const btn = doc.getElementById('yp-lib-fav');
+        if (btn) btn.textContent = '❤️ المفضلة (' + favorites.length + ')';
+        if (libState.favOnly) updateGrid();
+        toast(on ? 'اتضاف للمفضلة' : 'اتشال من المفضلة');
+        return;
+      }
+      const dlBtn = t.closest('[data-dl]');
+      if (dlBtn) {
+        const id = dlBtn.getAttribute('data-dl');
+        const menu = doc.querySelector('[data-menu="' + id + '"]');
+        if (menu) {
+          menu.classList.toggle('on');
+          dlBtn.classList.toggle('dl-on', menu.classList.contains('on'));
+        }
+        return;
+      }
+      const dl = t.closest('[data-download]');
+      if (dl) {
+        const id = dl.getAttribute('data-id');
+        const p = PROJECTS.find(x => x.id === id);
+        if (p) downloadProject(p, dl.getAttribute('data-download'));
+        return;
+      }
+      const pv = t.closest('[data-preview]');
+      if (pv) {
+        const p = PROJECTS.find(x => x.id === pv.getAttribute('data-preview'));
+        if (p) openPreview(p);
+        return;
+      }
+      const ed = t.closest('[data-edit]');
+      if (ed) {
+        const p = PROJECTS.find(x => x.id === ed.getAttribute('data-edit'));
+        if (p) editInStudio(p);
+        return;
+      }
+      if (t.id === 'yp-prev-modal' || t.closest('#yp-prev-x')) { closePreview(); return; }
+
+      /* القائمة الجانبية */
+      if (t.closest('#yp-sb-fab')) { openSidebar(true); return; }
+      if (t.closest('#yp-sb-close') || t.id === 'yp-sb-scrim') { openSidebar(false); return; }
+      const nav = t.closest('[data-nav]');
+      if (nav) {
+        const target = nav.getAttribute('data-nav');
+        openSidebar(false);
+        activateSection(target);
+        if (target === 'library') renderLibrary();
+        if (target === 'account') renderAccount();
+        return;
+      }
+    });
+
+    doc.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { closePreview(); openSidebar(false); }
+    });
+
+    window.addEventListener('resize', () => {
+      doc.querySelectorAll('[data-thumb] iframe').forEach(f => {
+        const box = f.parentElement;
+        if (box) scaleThumb(box, f);
+      });
+    });
+  }
+  /* ------------------------------------------------------------------------
+     الحسابات: Firebase جاهز + وضع تجريبي محلي
+     ------------------------------------------------------------------------ */
+  const isFirebaseReady = () => {
+    const c = FIREBASE_CONFIG;
+    return !!(c && c.apiKey && c.authDomain && c.projectId && c.appId);
+  };
+
+  const auth = {
+    mode: isFirebaseReady() ? 'firebase' : 'demo',
+    user: null,
+    fb: null,
+    fbAuth: null,
+    msg: '',
+    msgKind: '',
+    tab: 'signup',
+    busy: false
+  };
+
+  function hashPass(s) {
+    let h = 5381;
+    const str = String(s);
+    for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0;
+    return 'h' + h.toString(36) + str.length;
+  }
+
+  function demoUsers() { const u = readJson(LS.users, {}); return (u && typeof u === 'object') ? u : {}; }
+  function saveDemoUsers(u) { writeJson(LS.users, u); }
+
+  function currentEmail() { return auth.user ? auth.user.email : ''; }
+
+  function setSessionDemo(email, verified) {
+    const u = demoUsers()[email];
+    writeJson(LS.user, { email: email, verified: !!(verified || (u && u.verified)), at: Date.now() });
+    auth.user = { email: email, verified: !!(verified || (u && u.verified)) };
+    refreshAccountBadge();
+  }
+
+  function restoreSession() {
+    if (auth.mode === 'demo') {
+      const s = readJson(LS.user, null);
+      if (s && s.email) {
+        const users = demoUsers();
+        auth.user = { email: s.email, verified: !!(s.verified || (users[s.email] && users[s.email].verified)) };
+      }
+    }
+    refreshAccountBadge();
+  }
+
+  function refreshAccountBadge() {
+    const b = doc.getElementById('yp-sb-acc');
+    if (!b) return;
+    if (auth.user) {
+      const short = auth.user.email.split('@')[0];
+      b.textContent = short.length > 10 ? short.slice(0, 9) + '…' : short;
+    } else {
+      b.textContent = 'دخول';
+    }
+    const dot = doc.getElementById('yp-sb-dot');
+    if (dot) dot.style.background = auth.user ? '#16a34a' : '#6b7280';
+  }
+
+  function accMsg(text, kind) {
+    auth.msg = text || '';
+    auth.msgKind = kind || '';
+    const el = doc.getElementById('yp-acc-msg');
+    if (el) {
+      el.textContent = auth.msg;
+      el.className = 'yp-acc-msg ' + (auth.msgKind || '');
+    }
+  }
+
+  function accountHtml() {
+    if (auth.user) {
+      const verified = !!auth.user.verified;
+      return `
+<h2>👤 حسابي</h2>
+<p class="lead">حسابك بيفضل مسجل على الجهاز ده، وتقدر ترجع في أي وقت وتلاقي المفضلة وتحميلاتك.</p>
+<div class="yp-acc-card">
+  <div class="yp-acc-row"><span class="k">البريد</span><b dir="ltr">${esc(auth.user.email)}</b></div>
+  <div class="yp-acc-row"><span class="k">الحالة</span>
+    <span class="yp-pill ${verified ? '' : 'warn'}">${verified ? 'مؤكد ✔' : 'غير مؤكد'}</span>
+    ${verified ? '' : '<button class="yp-lib-btn" type="button" id="yp-acc-verify" style="margin-inline-start:auto">تأكيد الحساب</button>'}
+  </div>
+  <div class="yp-acc-row"><span class="k">المفضلة</span><span>${favorites.length} مشروع</span></div>
+  <div class="yp-acc-row"><span class="k">التحميلات</span><span>${Object.keys(counters).reduce((s, k) => s + (counters[k] || 0), 0)} ملف</span></div>
+  <div class="yp-acc-row" style="border-bottom:0"><span class="k">الوضع</span>
+    <span class="yp-pill ${auth.mode === 'demo' ? 'warn' : ''}">${auth.mode === 'demo' ? 'تجريبي (محلي)' : 'Firebase'}</span>
+  </div>
+  <p class="yp-acc-msg">${auth.mode === 'demo'
+      ? 'وضع تجريبي — الحساب محفوظ على جهازك فقط. لما تحط مفاتيح Firebase في أول الوحدة، نفس الشاشة هتشتغل بالبريد الحقيقي ورسالة التأكيد.'
+      : 'الحساب متصل بـ Firebase — رسالة التأكيد بتتبعت على بريدك فعلاً.'}</p>
+  <button class="yp-acc-btn ghost" type="button" id="yp-acc-out" style="margin-top:10px">تسجيل خروج</button>
+  <button class="yp-acc-btn" type="button" id="yp-acc-golib" style="margin-top:8px">افتح المشاريع الجاهزة</button>
+</div>`;
+    }
+    const demoBanner = auth.mode === 'demo'
+      ? '<div class="yp-acc-banner">⚠️ وضع تجريبي — الحساب محفوظ على جهازك فقط. عشان يبقى حساب حقيقي برسالة تأكيد على البريد، املأ <b>FIREBASE_CONFIG</b> في أول الوحدة (مفيش أي تعديل تاني).</div>'
+      : '<div class="yp-acc-banner" style="background:#16a34a22;border-color:#16a34a66">✅ متصل بـ Firebase — التسجيل بيبعت رسالة تأكيد على البريد.</div>';
+    return `
+<h2>👤 حسابي</h2>
+<p class="lead">سجّل حسابك عشان تحفظ مفضلتك وتحميلاتك، وتلاقي كل حاجة لما ترجع تاني.</p>
+<div class="yp-acc-card">
+  ${demoBanner}
+  <div class="yp-acc-tabs">
+    <button type="button" class="${auth.tab === 'signup' ? 'on' : ''}" data-acctab="signup">تسجيل جديد</button>
+    <button type="button" class="${auth.tab === 'signin' ? 'on' : ''}" data-acctab="signin">دخول</button>
+  </div>
+  <label class="yp-acc-field"><span>البريد الإلكتروني</span>
+    <input type="email" id="yp-acc-email" dir="ltr" placeholder="you@example.com" autocomplete="email" /></label>
+  <label class="yp-acc-field"><span>كلمة الباسورد</span>
+    <input type="password" id="yp-acc-pass" dir="ltr" placeholder="••••••••" autocomplete="current-password" /></label>
+  ${auth.tab === 'signup' ? '<label class="yp-acc-field"><span>تأكيد الباسورد</span><input type="password" id="yp-acc-pass2" dir="ltr" placeholder="••••••••" /></label>' : ''}
+  <button class="yp-acc-btn" type="button" id="yp-acc-submit" ${auth.busy ? 'disabled' : ''}>
+    ${auth.busy ? 'لحظة…' : (auth.tab === 'signup' ? 'إنشاء الحساب وإرسال رسالة تأكيد' : 'تسجيل الدخول')}
+  </button>
+  <p class="yp-acc-msg ${auth.msgKind}" id="yp-acc-msg">${esc(auth.msg)}</p>
+  <p class="yp-acc-msg" style="opacity:.6">بالضغط على الزرار أنت موافق إن الحساب يتحفظ على الجهاز ده في الوضع التجريبي.</p>
+</div>`;
+  }
+
+  function renderAccount() {
+    const rootEl = doc.getElementById('yp-acc-root');
+    if (!rootEl) return;
+    rootEl.innerHTML = accountHtml();
+    const el = doc.getElementById('yp-acc-msg');
+    if (el && auth.msg) el.textContent = auth.msg;
+  }
+
+  /* ---------------- تسجيل / دخول ---------------- */
+  async function submitAccount() {
+    if (auth.busy) return;
+    const emailEl = doc.getElementById('yp-acc-email');
+    const passEl = doc.getElementById('yp-acc-pass');
+    const pass2El = doc.getElementById('yp-acc-pass2');
+    const email = (emailEl && emailEl.value || '').trim().toLowerCase();
+    const pass = (passEl && passEl.value) || '';
+    const pass2 = pass2El ? (pass2El.value || '') : pass;
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { accMsg('اكتب بريد إلكتروني صحيح.', 'bad'); return; }
+    if (pass.length < 6) { accMsg('الباسورد لازم 6 حروف أو أرقام على الأقل.', 'bad'); return; }
+    if (auth.tab === 'signup' && pass !== pass2) { accMsg('الباسورد وتأكيده مش زي بعض.', 'bad'); return; }
+
+    auth.busy = true;
+    renderAccount();
+
+    try {
+      if (auth.mode === 'firebase') {
+        const mod = await loadFirebase();
+        if (auth.tab === 'signup') {
+          const cred = await mod.authMod.createUserWithEmailAndPassword(mod.auth, email, pass);
+          if (mod.authMod.sendEmailVerification) await mod.authMod.sendEmailVerification(cred.user);
+          auth.user = { email: email, verified: false };
+          accMsg('تم إنشاء الحساب ✅ — بعتنالك رسالة تأكيد على البريد. افتح الرسالة واضغط اللينك، وبعدها ارجع هنا.', 'ok');
+        } else {
+          const cred = await mod.authMod.signInWithEmailAndPassword(mod.auth, email, pass);
+          auth.user = { email: email, verified: !!(cred.user && cred.user.emailVerified) };
+          accMsg('تم تسجيل الدخول ✅', 'ok');
+        }
+      } else {
+        const users = demoUsers();
+        if (auth.tab === 'signup') {
+          if (users[email]) { accMsg('البريد ده متسجل قبل كده — جرّب تسجيل الدخول.', 'bad'); auth.busy = false; renderAccount(); return; }
+          users[email] = { email: email, pass: hashPass(pass), verified: false, at: Date.now() };
+          saveDemoUsers(users);
+          setSessionDemo(email, false);
+          accMsg('تم إنشاء الحساب ✅ — دي رسالة التأكيد في الوضع التجريبي: اضغط "تأكيد الحساب" في صفحة حسابك.', 'ok');
+        } else {
+          const u = users[email];
+          if (!u || u.pass !== hashPass(pass)) { accMsg('البريد أو الباسورد مش مظبوط.', 'bad'); auth.busy = false; renderAccount(); return; }
+          setSessionDemo(email, u.verified);
+          accMsg('تم تسجيل الدخول ✅ — أهلاً بيك تاني.', 'ok');
+        }
+      }
+    } catch (err) {
+      const code = (err && (err.code || err.message)) || 'error';
+      const map = {
+        'auth/email-already-in-use': 'البريد ده متسجل قبل كده — جرّب تسجيل الدخول.',
+        'auth/invalid-email': 'البريد مش صحيح.',
+        'auth/weak-password': 'الباسورد ضعيف — 6 حروف على الأقل.',
+        'auth/wrong-password': 'الباسورد مش مظبوط.',
+        'auth/user-not-found': 'مفيش حساب بالبريد ده.',
+        'auth/invalid-credential': 'البريد أو الباسورد مش مظبوط.',
+        'auth/network-request-failed': 'الشبكة مش متاحة — جرّب تاني.'
+      };
+      accMsg(map[code] || ('حصل خطأ: ' + code), 'bad');
+    }
+
+    auth.busy = false;
+    refreshAccountBadge();
+    renderAccount();
+  }
+
+  function signOut() {
+    if (auth.mode === 'firebase' && auth.fbAuth && auth.fb && auth.fb.authMod) {
+      try { auth.fb.authMod.signOut(auth.fbAuth); } catch (e) {}
+    }
+    try { localStorage.removeItem(LS.user); } catch (e) {}
+    auth.user = null;
+    auth.msg = 'تم تسجيل الخروج.';
+    auth.msgKind = 'ok';
+    refreshAccountBadge();
+    renderAccount();
+    toast('تم تسجيل الخروج');
+  }
+
+  function verifyDemo() {
+    if (!auth.user) return;
+    const users = demoUsers();
+    if (users[auth.user.email]) {
+      users[auth.user.email].verified = true;
+      saveDemoUsers(users);
+    }
+    auth.user.verified = true;
+    const s = readJson(LS.user, {});
+    s.verified = true;
+    writeJson(LS.user, s);
+    accMsg('تم تأكيد الحساب ✅', 'ok');
+    renderAccount();
+    toast('الحساب اتأكد');
+  }
+
+  async function resendVerification() {
+    if (auth.mode === 'demo') { verifyDemo(); return; }
+    try {
+      const mod = await loadFirebase();
+      if (mod.auth.currentUser) {
+        await mod.authMod.sendEmailVerification(mod.auth.currentUser);
+        accMsg('بعتنالك رسالة تأكيد تانية على بريدك.', 'ok');
+      }
+    } catch (e) { accMsg('تعذر إرسال الرسالة — جرّب تاني.', 'bad'); }
+    renderAccount();
+  }
+
+  /* ---------------- Firebase (بيتحمّل بس لو فيه إعدادات) ---------------- */
+  let fbPromise = null;
+  function loadFirebase() {
+    if (fbPromise) return fbPromise;
+    fbPromise = (async () => {
+      const base = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
+      const appMod = await import(base + 'firebase-app.js');
+      const authMod = await import(base + 'firebase-auth.js');
+      const app = appMod.initializeApp(FIREBASE_CONFIG);
+      const a = authMod.getAuth(app);
+      auth.fbAuth = a;
+      auth.fb = { authMod: authMod };
+      if (authMod.onAuthStateChanged) {
+        authMod.onAuthStateChanged(a, u => {
+          if (u) {
+            auth.user = { email: u.email || '', verified: !!u.emailVerified };
+            try { localStorage.setItem(LS.user, JSON.stringify({ email: auth.user.email, verified: auth.user.verified, at: Date.now() })); } catch (e) {}
+          } else {
+            auth.user = null;
+          }
+          refreshAccountBadge();
+          if (doc.getElementById('yp-acc-root')) renderAccount();
+        });
+      }
+      return { authMod: authMod, auth: a };
+    })();
+    return fbPromise;
+  }
+
+  function wireAccount() {
+    doc.addEventListener('click', e => {
+      const t = e.target;
+      if (!t || !t.closest) return;
+      const tab = t.closest('[data-acctab]');
+      if (tab) {
+        auth.tab = tab.getAttribute('data-acctab');
+        auth.msg = ''; auth.msgKind = '';
+        renderAccount();
+        return;
+      }
+      if (t.closest('#yp-acc-submit')) { submitAccount(); return; }
+      if (t.closest('#yp-acc-out')) { signOut(); return; }
+      if (t.closest('#yp-acc-verify')) { resendVerification(); return; }
+      if (t.closest('#yp-acc-golib')) { activateSection('library'); renderLibrary(); return; }
+    });
+    doc.addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return;
+      const id = e.target && e.target.id;
+      if (id === 'yp-acc-email' || id === 'yp-acc-pass' || id === 'yp-acc-pass2') submitAccount();
+    });
+  }
+  /* ------------------------------------------------------------------------
+     التشغيل
+     ------------------------------------------------------------------------ */
+  function boot() {
+    mountChrome();
+    restoreSession();
+    renderLibrary();
+    renderAccount();
+    wireLibrary();
+    wireAccount();
+    refreshAccountBadge();
+
+    /* لو الصفحة فتحت على قسم تاني، بنعلّم القائمة الجانبية عليه */
+    const active = doc.querySelector('.view-section.active');
+    if (active && active.id) {
+      const name = active.id.replace('view-', '');
+      doc.querySelectorAll('.yp-sb-item').forEach(b => {
+        b.classList.toggle('on', b.getAttribute('data-nav') === name);
+      });
+    }
+
+    if (auth.mode === 'firebase') {
+      loadFirebase().catch(err => {
+        auth.mode = 'demo';
+        accMsg('تعذر الاتصال بـ Firebase (' + (err && err.message ? err.message : 'خطأ') + ') — اشتغلنا بالوضع التجريبي.', 'bad');
+        renderAccount();
+      });
+    }
+  }
+
+  window.YP_LIB = {
+    projects: PROJECTS,
+    state: libState,
+    snapshotFor: snapshotFor,
+    built: p => builtFor(typeof p === 'string' ? PROJECTS.find(x => x.id === p) : p),
+    renderLibrary: renderLibrary,
+    download: (id, kind) => {
+      const p = PROJECTS.find(x => x.id === id);
+      if (p) downloadProject(p, kind || 'html');
+    },
+    favorites: () => favorites.slice(),
+    counters: () => Object.assign({}, counters),
+    auth: auth,
+    firebaseReady: isFirebaseReady,
+    submitAccount: submitAccount,
+    signOut: signOut,
+    open: name => { activateSection(name); if (name === 'library') renderLibrary(); if (name === 'account') renderAccount(); },
+    sidebar: openSidebar
+  };
+
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot);
+  else boot();
+
+})();
+
   </script>
   
   <script src="builder.js"></script>
