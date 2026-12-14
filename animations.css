@@ -85,16 +85,16 @@ html[data-yp-intensity="off"] { --yp-intensity: 0; }
 
 /* ------------------------------------------------------- scroll reveal (opt-in)
    العناصر دي بتتحط عليها كلاس .yp-reveal من animations.js بس. */
-html.yp-anim .yp-reveal {
-  opacity: 0;
-  transform: translateY(var(--yp-dist));
-}
+html.yp-anim .yp-reveal { opacity: 0; }
+/* الظهور بأنيميشن (مش transition) عشان بعد ما يخلص مايسيبش transform محجوز
+   على العنصر، وبكده الميل 3D يقدر يشتغل عليه. */
 html.yp-anim .yp-reveal.in {
   opacity: 1;
-  transform: none;
-  transition:
-    opacity var(--yp-dur-mid) var(--yp-ease) var(--yp-delay, 0ms),
-    transform var(--yp-dur-mid) var(--yp-ease) var(--yp-delay, 0ms);
+  animation: yp-reveal-in var(--yp-dur-mid) var(--yp-ease) var(--yp-delay, 0ms) backwards;
+}
+@keyframes yp-reveal-in {
+  from { opacity: 0; transform: translateY(var(--yp-dist)); }
+  to { opacity: 1; transform: none; }
 }
 
 /* --------------------------------------------------- micro-interactions: أزرار */
@@ -373,3 +373,351 @@ html.yp-anim .yp-reveal.in {
   .btn:active,
   .btn:hover { transform: none !important; }
 }
+
+/* ==========================================================================
+   طبقة العمق 3D — اختيارية بالكامل، متشالة بمفتاح واحد
+   --------------------------------------------------------------------------
+   المفتاح:  <html data-yp-3d="off">   أو  YP_MOTION.set3D(false)
+   • data-yp-3d="on"      → العمق الثابت (ظلال متعددة، حدود متدرجة، زجاج)
+   • data-yp-3d-live="on" → الميل باللمس/الماوس + البارالاكس (بيتقفل مع
+                            prefers-reduced-motion)
+   • كل الحركة transform/opacity بس. مفيش box-shadow أو filter متحرك.
+   ========================================================================== */
+
+html[data-yp-3d="on"] {
+  --yp3d-edge: #ffffff1a;
+  --yp3d-ring: linear-gradient(160deg, #ffffff3d 0%, #ffffff08 38%, #ffffff05 62%, #f5b30138 100%);
+}
+
+/* ------------------------------------------------ عمق الكروت والبلاطات */
+html[data-yp-3d="on"] .yp-tool-card,
+html[data-yp-3d="on"] .yp-lib-card,
+html[data-yp-3d="on"] .yp-proj-card,
+html[data-yp-3d="on"] .yp-st-sec,
+html[data-yp-3d="on"] .yp-vb,
+html[data-yp-3d="on"] .view-section > .card {
+  position: relative;
+  border-color: var(--yp3d-edge) !important;
+  box-shadow:
+    inset 0 1px 0 #ffffff14,
+    inset 0 -1px 0 #00000059,
+    0 2px 3px #00000040,
+    0 10px 22px -12px #0000008c,
+    0 30px 48px -30px #000000b3 !important;
+}
+
+/* حد متدرج رفيع بيلقط النور — ماسك على الحواف من غير ما يلمس الخلفية */
+html[data-yp-3d="on"] .yp-tool-card::after,
+html[data-yp-3d="on"] .yp-lib-card::after,
+html[data-yp-3d="on"] .yp-proj-card::after,
+html[data-yp-3d="on"] .yp-st-sec::after,
+html[data-yp-3d="on"] .yp-vb::after,
+html[data-yp-3d="on"] .view-section > .card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--yp3d-ring);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* ------------------------------------------- الميل + لمعة بتتبع الإصبع */
+html[data-yp-3d-live="on"] .yp-tilt {
+  transform:
+    perspective(900px)
+    rotateX(var(--yp-rx, 0deg))
+    rotateY(var(--yp-ry, 0deg))
+    translate3d(0, var(--yp-ty, 0px), 0);
+  transition: transform var(--yp-dur-slow) var(--yp-ease);
+  transform-style: preserve-3d;
+}
+html[data-yp-3d-live="on"] .yp-tilt.is-live {
+  transition: transform 90ms linear;
+  will-change: transform;
+  z-index: 3;
+}
+/* ظل متحرك ورا الكارت — transform بس */
+html[data-yp-3d-live="on"] .yp-tilt::before {
+  content: "";
+  position: absolute;
+  inset: 14% 10% 4%;
+  border-radius: inherit;
+  box-shadow: 0 26px 50px -18px #000000d9;
+  transform: translate3d(var(--yp-shx, 0px), var(--yp-shy, 0px), 0);
+  pointer-events: none;
+  z-index: -1;
+}
+/* لمعة مرآة صغيرة بتتحرك مع النقطة اللي تحتها */
+html[data-yp-3d-live="on"] .yp-spec {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 1;
+  background: radial-gradient(260px circle at 50% 50%, #ffffff24 0%, #ffffff0d 38%, transparent 66%);
+  transform: translate3d(var(--yp-sx, 0px), var(--yp-sy, 0px), 0);
+  transition: opacity var(--yp-dur-mid) var(--yp-ease);
+}
+html[data-yp-3d-live="on"] .yp-tilt.is-live .yp-spec { opacity: 1; }
+
+/* -------------------------------------------------------- طبقة الزجاج */
+html[data-yp-3d="on"] .topbar,
+html[data-yp-3d="on"] .yp-sb,
+html[data-yp-3d="on"] .yp-toast,
+html[data-yp-3d="on"] .yp-st-toast,
+html[data-yp-3d="on"] .yp-lib-toast,
+html[data-yp-3d="on"] [class*="modal"] {
+  background: #0d1117d9 !important;
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid #ffffff21;
+  box-shadow:
+    inset 0 1px 0 #ffffff1f,
+    inset 0 -1px 0 #0000004d,
+    0 24px 50px -28px #000000cc !important;
+}
+html[data-yp-3d="on"] .topbar { border-inline: 0; border-top: 0; }
+@supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+  html[data-yp-3d="on"] .topbar,
+  html[data-yp-3d="on"] .yp-sb,
+  html[data-yp-3d="on"] .yp-toast,
+  html[data-yp-3d="on"] .yp-st-toast,
+  html[data-yp-3d="on"] .yp-lib-toast,
+  html[data-yp-3d="on"] [class*="modal"] {
+    background: #0d1117f7 !important;
+  }
+}
+
+/* ------------------------------------------------------- عمق السكرول */
+html[data-yp-3d-live="on"] .yp-par {
+  will-change: transform;
+  transform: translate3d(0, var(--yp-par-y, 0px), 0);
+}
+
+/* ------------------------------------------ إطار المعاينة بمنظور 3D */
+html[data-yp-3d="on"] .yp-pv3d {
+  position: relative;
+  perspective: 1400px;
+  padding: 10px 8px 22px;
+}
+html[data-yp-3d="on"] .yp-pv3d {
+  transform: perspective(1400px) rotateY(-7deg) rotateX(3deg) scale(.985);
+  transform-origin: 50% 50%;
+  transition: transform var(--yp-dur-slow) var(--yp-ease);
+}
+html[data-yp-3d="on"] .yp-pv3d iframe {
+  border-radius: 12px !important;
+  box-shadow:
+    inset 0 1px 0 #ffffff1f,
+    0 30px 60px -30px #000000d9,
+    0 8px 18px -10px #000000a6 !important;
+}
+html[data-yp-3d="on"] .yp-pv3d:hover iframe,
+html[data-yp-3d="on"] .yp-pv3d:focus-within iframe { transform: none !important; }
+html[data-yp-3d="on"] .yp-pv3d::after {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 6px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(50% 50% at 50% 50%, #000000b8 0%, #00000059 45%, transparent 74%);
+  filter: blur(5px);
+  transform: rotateX(66deg);
+  pointer-events: none;
+}
+
+/* --------------------------------------------- وضوح: خطوط حادة بلا تشويش */
+html[data-yp-3d="on"] .yp-tool-card,
+html[data-yp-3d="on"] .yp-lib-card,
+html[data-yp-3d="on"] .yp-proj-card,
+html[data-yp-3d="on"] .yp-vb { -webkit-font-smoothing: antialiased; }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-yp-3d-live="on"] .yp-tilt,
+  html[data-yp-3d-live="on"] .yp-tilt.is-live { transform: none !important; }
+  html[data-yp-3d-live="on"] .yp-par { transform: none !important; }
+  html[data-yp-3d="on"] .yp-pv3d { transform: none !important; }
+}
+
+/* ==========================================================================
+   طبقة الحركة المتقدمة (المجموعة الكاملة) — كلها تحت نفس المفتاح
+   data-yp-3d="on" للعمق/الشكل • data-yp-3d-live="on" للحركة
+   transform/opacity بس. مفيش فلتر أو ظل متحرك على عنصر كبير.
+   ========================================================================== */
+
+/* ------------------------------------------------- A4 حد conic بيلف النور */
+html[data-yp-3d="on"] .yp-tool-card::after,
+html[data-yp-3d="on"] .yp-lib-card::after,
+html[data-yp-3d="on"] .yp-proj-card::after,
+html[data-yp-3d="on"] .yp-st-sec::after,
+html[data-yp-3d="on"] .yp-vb::after,
+html[data-yp-3d="on"] .view-section > .card::after {
+  background: conic-gradient(from 210deg at 50% 0%,
+    #ffffff38 0deg, #ffffff0a 70deg, #f5b3014d 150deg, #ffffff08 220deg, #ffffff30 300deg, #ffffff38 360deg);
+}
+
+/* --------------------------------------------- A5/C7 ضغطة بتغور + نمو خفيف */
+html[data-yp-3d-live="on"] .yp-tool-card:active,
+html[data-yp-3d-live="on"] .yp-lib-card:active,
+html[data-yp-3d-live="on"] .yp-proj-card:active,
+html[data-yp-3d-live="on"] .yp-vb-type:active {
+  transform: perspective(900px) translate3d(0, 1px, -6px) scale(.994);
+}
+html[data-yp-3d-live="on"] .yp-selected:not(.yp-tool-card):not(.yp-lib-card):not(.yp-proj-card) {
+  transform: scale(1.015);
+}
+
+/* ------------------------------------------------------- B5 صورة عند الظهور */
+html[data-yp-3d-live="on"] .yp-reveal.in img { animation: yp-img-in var(--yp-dur-slow) var(--yp-ease) both; }
+@keyframes yp-img-in { from { transform: scale(1.02); } to { transform: none; } }
+
+/* --------------------------------------------------- B6 شريط تقدّم القراءة */
+.yp-progress {
+  position: fixed; inset-inline: 0; top: 0; height: 3px; z-index: 9990;
+  pointer-events: none; opacity: 0; transition: opacity var(--yp-dur-mid) var(--yp-ease);
+  background: #ffffff12;
+}
+.yp-progress.on { opacity: 1; }
+.yp-progress i {
+  display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: right center;
+  background: linear-gradient(90deg, #f5b301, #ffd75e);
+  box-shadow: 0 0 10px #f5b30199;
+}
+
+/* ------------------------------------------------------------- C1 رِبِل */
+.yp-ripple {
+  position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
+  background: radial-gradient(circle, #ffffff59 0%, #ffffff14 60%, transparent 70%);
+  pointer-events: none; transform: scale(0); opacity: .9; z-index: 2;
+  animation: yp-ripple 460ms cubic-bezier(.25,.8,.35,1) forwards;
+}
+@keyframes yp-ripple { to { transform: scale(14); opacity: 0; } }
+
+/* ------------------------------------------------ C2 نبضة نور عند الضغط */
+html[data-yp-3d-live="on"] .yp-pulse-hit::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(60% 60% at 50% 50%, #ffffff2e, transparent 70%);
+  animation: yp-hit 300ms ease-out forwards;
+}
+@keyframes yp-hit { from { opacity: .9; } to { opacity: 0; } }
+
+/* ------------------------------------------------------ C3 قلب المفضلة */
+html[data-yp-3d-live="on"] .yp-proj-heart.on,
+html[data-yp-3d-live="on"] .yp-lib-heart.on { animation: yp-heart 260ms cubic-bezier(.25,.8,.35,1); }
+
+/* --------------------------------------------- C4 سحب صفوف القوائم */
+html[data-yp-3d-live="on"] .yp-vb-item { transform: translateX(var(--yp-sw, 0px)); transition: transform var(--yp-dur-mid) var(--yp-ease); }
+html[data-yp-3d-live="on"] .yp-vb-item.yp-sw-open { --yp-sw: -58px; }
+
+/* --------------------------------------------------- C6 اهتزاز خطأ */
+.yp-shake { animation: yp-shake 320ms cubic-bezier(.36,.07,.19,.97); }
+@keyframes yp-shake { 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } 100% { transform: none; } }
+
+/* ------------------------------------- D1/D2/D3 تبديل التبويبات */
+html[data-yp-3d-live="on"] .yp-slide-in { animation: yp-slide 240ms cubic-bezier(.25,.8,.35,1) both; }
+@keyframes yp-slide { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+.yp-skel-layer { position: absolute; inset: 0; z-index: 5; background: #0d1117e6; padding: 12px; border-radius: 12px; }
+
+/* ----------------------------------------------------- D4 مودال من تحت */
+html[data-yp-3d-live="on"] [class*="modal"],
+html[data-yp-3d-live="on"] .yp-sheet { animation: yp-modal 260ms cubic-bezier(.25,.8,.35,1) both; }
+@keyframes yp-modal { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+/* --------------------------------------------------- D6 سطر المكان */
+html[data-yp-3d-live="on"] .yp-sb-where.yp-slide-in { animation: yp-slide 200ms cubic-bezier(.25,.8,.35,1) both; }
+
+/* ------------------------------------------- E1/E2/E3 خلفية حيّة هادية */
+html[data-yp-3d="on"] body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .035;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='120' height='120' filter='url(%23n)' opacity='.6'/></svg>");
+  background-size: 120px 120px;
+}
+html[data-yp-3d="on"] .hero-banner,
+html[data-yp-3d="on"] .yp-st-head { position: relative; overflow: hidden; }
+html[data-yp-3d="on"] .hero-banner::before,
+html[data-yp-3d="on"] .yp-st-head::before {
+  content: ""; position: absolute; inset: -40% -10%; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(38% 42% at 30% 35%, #f5b30133 0%, transparent 70%),
+    radial-gradient(34% 38% at 72% 60%, #38bdf82e 0%, transparent 72%);
+  opacity: .75;
+}
+html[data-yp-3d-live="on"] .hero-banner::before,
+html[data-yp-3d-live="on"] .yp-st-head::before { animation: yp-mesh 26s ease-in-out infinite alternate; }
+@keyframes yp-mesh { from { transform: translate3d(-2%, -1%, 0) scale(1.02); } to { transform: translate3d(3%, 2%, 0) scale(1.08); } }
+.yp-particle {
+  position: absolute; width: 3px; height: 3px; border-radius: 50%; pointer-events: none; z-index: 0;
+  background: #ffd75e; opacity: .35;
+  animation: yp-float 9s linear infinite;
+}
+@keyframes yp-float {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  20% { opacity: .4; }
+  80% { opacity: .35; }
+  100% { transform: translate3d(6px, -46px, 0); opacity: 0; }
+}
+
+/* ------------------------------------------------ E4 ظل أرضي تحت الكروت */
+html[data-yp-3d="on"] .yp-tool-card,
+html[data-yp-3d="on"] .yp-lib-card,
+html[data-yp-3d="on"] .yp-proj-card { box-shadow:
+    inset 0 1px 0 #ffffff14,
+    inset 0 -1px 0 #00000059,
+    0 2px 3px #00000040,
+    0 10px 22px -12px #0000008c,
+    0 30px 48px -30px #000000b3,
+    0 46px 60px -44px #000000d9 !important; }
+
+/* ------------------------------------------------ E5 فواصل زجاجية */
+html[data-yp-3d="on"] hr {
+  border: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, #ffffff24, transparent);
+}
+
+/* --------------------------------- E6 أيقونات SVG بترسم نفسها */
+html[data-yp-3d-live="on"] .yp-reveal.in svg path[stroke],
+html[data-yp-3d-live="on"] .yp-reveal.in svg line[stroke],
+html[data-yp-3d-live="on"] .yp-reveal.in svg circle[stroke] {
+  stroke-dasharray: 240; stroke-dashoffset: 240;
+  animation: yp-draw 700ms cubic-bezier(.25,.8,.35,1) forwards;
+}
+@keyframes yp-draw { to { stroke-dashoffset: 0; } }
+
+/* ------------------------------------------ E7 هالة ورا الأرقام المهمة */
+html[data-yp-3d="on"] .yp-out .big b,
+html[data-yp-3d="on"] .tot-row.big,
+html[data-yp-3d="on"] .yp-kpi b { filter: drop-shadow(0 0 10px #f5b30159); }
+
+/* --------------------------------------------- F1/F2 نتيجة وبطاقات */
+html[data-yp-3d-live="on"] .yp-pop-in { animation: yp-pop 260ms cubic-bezier(.25,.8,.35,1) both; }
+@keyframes yp-pop { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+html[data-yp-3d-live="on"] .vb-bar i,
+html[data-yp-3d-live="on"] [data-yp-bar] i { transform-origin: right center; animation: yp-bar 520ms cubic-bezier(.25,.8,.35,1) both; }
+@keyframes yp-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* --------------------------------------------------- F3 نبضة تحذير */
+.yp-err-pulse { animation: yp-warn 700ms ease-out 2; }
+@keyframes yp-warn { 0%,100% { box-shadow: 0 0 0 0 #dc262600; } 50% { box-shadow: 0 0 0 3px #dc262659; } }
+
+/* --------------------------------------------------- F5 فلاش حفظ */
+.yp-flash-ok { position: relative; }
+.yp-flash-ok::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: #16a34a2e; animation: yp-flash 650ms ease-out forwards;
+}
+@keyframes yp-flash { from { opacity: 1; } to { opacity: 0; } }
+
+/* ------------------------------------------------ G4 جهاز بطيء = لايت */
+.yp-lite { --yp-dist: 0px; --yp-dur-fast: 1ms; --yp-dur-mid: 1ms; --yp-dur-slow: 1ms; --yp-stagger: 0ms; }
+.yp-lite .yp-particle,
+.yp-lite .hero-banner::before,
+.yp-lite .yp-st-head::before { animation: none !important; }

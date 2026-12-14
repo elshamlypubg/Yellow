@@ -8738,7 +8738,7 @@ document.querySelectorAll('[data-note]').forEach(function(a,i){try{a.value=local
     <ol class="vb-list" id="yp-vb-list"></ol>
     <div class="vb-props" id="yp-vb-props"></div>
   </div>
-  <iframe id="yp-vb-view" title="معاينة المشروع" sandbox="allow-scripts allow-modals allow-popups"></iframe>
+  <div class="yp-pv3d" id="yp-vb-pv"><iframe id="yp-vb-view" title="معاينة المشروع" sandbox="allow-scripts allow-modals allow-popups"></iframe></div>
 </div>
 <div class="vb-actions">
   <button class="yp-st-btn acc" type="button" id="yp-vb-down">⬇️ تحميل الصفحة</button>
@@ -8818,8 +8818,10 @@ document.querySelectorAll('[data-note]').forEach(function(a,i){try{a.value=local
   }
   function refresh() {
     const fr = $('#yp-vb-view');
+    const wrap = $('#yp-vb-pv');
     if (!fr) return;
     const has = S.items.length > 0;
+    if (wrap) wrap.hidden = !has;
     fr.hidden = !has;
     if (has) fr.srcdoc = pageHtml();
     else fr.removeAttribute('srcdoc');

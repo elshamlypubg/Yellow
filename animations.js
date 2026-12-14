@@ -226,7 +226,7 @@
     function onViewportChange() {
       if (ticking) return;
       ticking = true;
-      requestAnimationFrame(function () { ticking = false; sweep(); });
+      requestAnimationFrame(function () { ticking = false; sweep(); parallax(); progress(); headerGlow(); scanTW(); particles(); });
     }
     window.addEventListener('scroll', onViewportChange, { passive: true });
     /* capture: يلتقط السكرول جوه أي حاوية (بانل بـ overflow) مش بس سكرول الصفحة */
@@ -412,6 +412,115 @@
     });
     window.addEventListener('unhandledrejection', function () { reportError(''); });
 
+    /* ================================================== طبقة العمق 3D
+       مفتاح واحد: data-yp-3d على <html>. الشغل كله transform/opacity بس. */
+    var TILT_SEL = '.yp-tool-card,.yp-lib-card,.yp-proj-card,.yp-st-sec,.yp-vb';
+    var PAR_SEL = '.hero-banner,.yp-st-head,#yp-vb .vb-h,.yp-sb-head';
+    var d3 = { on: false, live: false };
+    var tiltEl = null, armed = false, parEls = [];
+    var pt = { x: 0, y: 0, el: null, dirty: false };
+
+    function ensureSpec(el) {
+      if (!el || !el.querySelector || el.querySelector('.yp-spec')) return;
+      var s = document.createElement('span');
+      s.className = 'yp-spec';
+      el.appendChild(s);
+    }
+    function resetTilt(el) {
+      if (!el) return;
+      el.classList.remove('is-live');
+      el.style.setProperty('--yp-rx', '0deg');
+      el.style.setProperty('--yp-ry', '0deg');
+      el.style.setProperty('--yp-sx', '0px');
+      el.style.setProperty('--yp-sy', '0px');
+      el.style.setProperty('--yp-shx', '0px');
+      el.style.setProperty('--yp-shy', '0px');
+    }
+    function applyTilt() {
+      pt.dirty = false;
+      var el = pt.el;
+      if (!el) return;
+      var r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      var nx = Math.max(-1, Math.min(1, ((pt.x - r.left) / r.width) * 2 - 1));
+      var ny = Math.max(-1, Math.min(1, ((pt.y - r.top) / r.height) * 2 - 1));
+      el.style.setProperty('--yp-ry', (nx * 6).toFixed(2) + 'deg');
+      el.style.setProperty('--yp-rx', (-ny * 6).toFixed(2) + 'deg');
+      el.style.setProperty('--yp-sx', (nx * 46).toFixed(1) + 'px');
+      el.style.setProperty('--yp-sy', (ny * 46).toFixed(1) + 'px');
+      el.style.setProperty('--yp-shx', (nx * 10).toFixed(1) + 'px');
+      el.style.setProperty('--yp-shy', (ny * 10).toFixed(1) + 'px');
+    }
+    function cardUnder(x, y, fallback) {
+      /* elementsFromPoint: بيتخطى أي طبقة شفافة فوق الكارت */
+      var list = null;
+      try { list = doc.elementsFromPoint ? doc.elementsFromPoint(x, y) : null; } catch (err) {}
+      if (list && list.length) {
+        for (var i = 0; i < list.length; i++) {
+          var c = list[i].closest ? list[i].closest(TILT_SEL) : null;
+          if (c) return c;
+        }
+        return null;
+      }
+      return fallback && fallback.closest ? fallback.closest(TILT_SEL) : null;
+    }
+    function tiltMove(e) {
+      API.moves = (API.moves || 0) + 1;
+      if (!d3.live) return;
+      var t = e.target;
+      if (!t) return;
+      if (e.pointerType !== 'mouse' && !armed) return;
+      var el = cardUnder(e.clientX, e.clientY, t);
+      if (el !== tiltEl) {
+        if (tiltEl) resetTilt(tiltEl);
+        tiltEl = el;
+        if (tiltEl) { ensureSpec(tiltEl); tiltEl.classList.add('yp-tilt'); tiltEl.classList.add('is-live'); }
+      }
+      if (!el) return;
+      pt.el = el; pt.x = e.clientX; pt.y = e.clientY;
+      if (!pt.dirty) { pt.dirty = true; requestAnimationFrame(applyTilt); }
+    }
+    function tiltDown(e) { armed = true; tiltMove(e); }
+    function tiltUp() {
+      armed = false;
+      if (tiltEl) { resetTilt(tiltEl); tiltEl = null; }
+    }
+    function collectPar() {
+      parEls = Array.prototype.slice.call(doc.querySelectorAll(PAR_SEL));
+      for (var i = 0; i < parEls.length; i++) parEls[i].classList.add('yp-par');
+    }
+    function parallax() {
+      if (!d3.live || !parEls.length) return;
+      var vh = window.innerHeight || 800;
+      for (var i = 0; i < parEls.length; i++) {
+        var el = parEls[i];
+        var r = el.getBoundingClientRect();
+        if (r.bottom < -120 || r.top > vh + 120) continue;
+        var k = Math.max(-1, Math.min(1, (r.top + r.height / 2 - vh / 2) / vh));
+        el.style.setProperty('--yp-par-y', (k * -7).toFixed(2) + 'px');
+      }
+    }
+    function set3D(v) {
+      var on = !(v === false || v === 'off' || v === 0);
+      d3.on = on;
+      d3.live = on && !REDUCED;
+      root.setAttribute('data-yp-3d', on ? 'on' : 'off');
+      root.setAttribute('data-yp-3d-live', d3.live ? 'on' : 'off');
+      if (!on) tiltUp();
+      if (d3.live) { collectPar(); parallax(); }
+      return on;
+    }
+    API.set3D = set3D;
+    API.is3D = function () { return d3.on; };
+    API.dbg = function () { return { on: d3.on, live: d3.live, slow: slowDev, reduced: REDUCED, fps: API.fps, moves: API.moves || 0, tilt: !!tiltEl }; };
+
+    doc.addEventListener('pointermove', tiltMove, { passive: true, capture: true });
+    doc.addEventListener('pointerdown', tiltDown, { passive: true, capture: true });
+    doc.addEventListener('pointerup', tiltUp, { passive: true, capture: true });
+    doc.addEventListener('pointercancel', tiltUp, { passive: true, capture: true });
+
+    set3D(root.getAttribute('data-yp-3d') !== 'off');
+
     /* ------------------------------------------- تقليل الحركة لو اتغيّر لايف */
     if (MQ && MQ.addEventListener) {
       MQ.addEventListener('change', function () {
@@ -424,8 +533,236 @@
           root.classList.add('yp-anim');
           sweep();
         }
+        if (typeof set3D === 'function') set3D(root.getAttribute('data-yp-3d') !== 'off');
       });
     }
+
+
+    /* ==================================================================
+       طبقة الحركة المتقدمة — كله تحت نفس المفتاح (data-yp-3d / -live)
+       ================================================================== */
+    var slowDev = false;
+
+    /* ---------------------------------------------- B6 شريط تقدّم القراءة */
+    var prog = doc.createElement('div');
+    prog.className = 'yp-progress';
+    prog.innerHTML = '<i></i>';
+    var progBar = prog.querySelector('i');
+    doc.body.appendChild(prog);
+    function progress() {
+      if (!d3.live) return;
+      var h = doc.documentElement.scrollHeight - (window.innerHeight || 0);
+      var p = h > 0 ? Math.min(1, Math.max(0, (window.scrollY || 0) / h)) : 0;
+      progBar.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+      prog.classList.toggle('on', p > 0.01);
+    }
+
+    /* ------------------------------------- A7 الهيدر بيلمع مع السكرول */
+    var topbar = doc.querySelector('.topbar');
+    function headerGlow() {
+      if (!topbar) return;
+      topbar.classList.toggle('is-scrolled', (window.scrollY || 0) > 10);
+    }
+
+    /* ------------------------------------------------- C1 رِبِل من نقطة اللمس */
+    var RIP_SEL = '.yp-st-btn,.yp-t-btn,.yp-lib-btn,.btn,.nav-tab,.yp-vb-chip,.yp-vb-type,.yp-sb-item,.yp-sb-subitem,.yp-tools-cats button,.yp-t-tabs button';
+    doc.addEventListener('pointerdown', function (e) {
+      if (!d3.live || slowDev) return;
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var el = t.closest(RIP_SEL);
+      if (!el) return;
+      var cs = window.getComputedStyle(el);
+      if (cs.position === 'static') el.style.position = 'relative';
+      el.style.overflow = 'hidden';
+      var r = el.getBoundingClientRect();
+      var sp = doc.createElement('span');
+      sp.className = 'yp-ripple';
+      sp.style.left = (e.clientX - r.left) + 'px';
+      sp.style.top = (e.clientY - r.top) + 'px';
+      el.appendChild(sp);
+      setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 520);
+      el.classList.add('yp-pulse-hit');
+      setTimeout(function () { el.classList.remove('yp-pulse-hit'); }, 320);
+    }, { passive: true, capture: true });
+
+    /* ------------------------------------------------ C4 سحب صفوف المنشئ */
+    var sw = { el: null, x: 0, dx: 0 };
+    doc.addEventListener('pointerdown', function (e) {
+      if (!d3.live) return;
+      var t = e.target;
+      if (!t || !t.closest) return;
+      if (t.closest('button')) return;
+      var row = t.closest('.yp-vb-item');
+      if (!row) return;
+      sw.el = row; sw.x = e.clientX; sw.dx = 0;
+    }, { passive: true, capture: true });
+    doc.addEventListener('pointermove', function (e) {
+      if (!d3.live || !sw.el) return;
+      sw.dx = e.clientX - sw.x;
+      if (Math.abs(sw.dx) > 8) sw.el.style.setProperty('--yp-sw', Math.max(-70, Math.min(0, sw.dx)) + 'px');
+    }, { passive: true, capture: true });
+    doc.addEventListener('pointerup', function () {
+      if (!sw.el) return;
+      var open = sw.dx < -34;
+      sw.el.classList.toggle('yp-sw-open', open);
+      sw.el.style.removeProperty('--yp-sw');
+      sw.el = null; sw.dx = 0;
+    }, { passive: true, capture: true });
+
+    /* ------------------------------------------- C5 سحب لفتح/قفل القائمة */
+    var sbSw = { x: 0, on: false };
+    doc.addEventListener('pointerdown', function (e) {
+      if (!d3.live) return;
+      var sb = doc.querySelector('.yp-sb');
+      var open = sb && sb.classList.contains('open');
+      sbSw = { x: e.clientX, on: open };
+    }, { passive: true, capture: true });
+    doc.addEventListener('pointerup', function (e) {
+      if (!d3.live) return;
+      var dx = e.clientX - sbSw.x;
+      var sb = doc.querySelector('.yp-sb');
+      if (!sb) return;
+      if (!sbSw.on && dx > 48 && sbSw.x < 40 && window.YP_LIB && window.YP_LIB.sidebar) window.YP_LIB.sidebar(true);
+      else if (sbSw.on && dx < -48) { var x = doc.getElementById('yp-sb-close'); if (x) x.click(); }
+      sbSw = { x: 0, on: false };
+    }, { passive: true, capture: true });
+
+    /* --------------------------------------- D1/D2/D3 تبديل التبويبات */
+    doc.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      if (!t.closest('.yp-st-tab')) return;
+      var bodyEl = doc.getElementById('yp-st-body');
+      if (!bodyEl) return;
+      /* سكلتون لحظة التبديل: يبان بس لو الرسم اتأخر */
+      var host2 = bodyEl.parentNode;
+      if (host2 && d3.live && !slowDev) {
+        var sk = doc.createElement('div');
+        sk.className = 'yp-skel-layer';
+        sk.innerHTML = '<div class="yp-skel tall"></div><div class="yp-skel"></div><div class="yp-skel w70"></div>';
+        host2.style.position = host2.style.position || 'relative';
+        host2.appendChild(sk);
+        requestAnimationFrame(function () { requestAnimationFrame(function () { if (sk.parentNode) sk.parentNode.removeChild(sk); }); });
+      }
+      setTimeout(function () {
+        bodyEl.classList.remove('yp-slide-in');
+        void bodyEl.offsetWidth;
+        bodyEl.classList.add('yp-slide-in');
+        setTimeout(function () { bodyEl.classList.remove('yp-slide-in'); }, 300);
+      }, 30);
+    }, true);
+
+    /* ----------------------------------- D6 سطر المكان بيتزحلق لما يتغيّر */
+    var whereEl = doc.querySelector('.yp-sb-where');
+    if (whereEl && 'MutationObserver' in window) {
+      var lastWhere = whereEl.textContent;
+      new MutationObserver(function () {
+        if (whereEl.textContent === lastWhere) return;
+        lastWhere = whereEl.textContent;
+        whereEl.classList.remove('yp-slide-in');
+        void whereEl.offsetWidth;
+        whereEl.classList.add('yp-slide-in');
+      }).observe(whereEl, { childList: true, characterData: true, subtree: true });
+    }
+
+    /* ------------------------------------------ B3 عنوان بيتكتب مرة واحدة */
+    var TW_SEL = '.yp-st-title,#yp-vb h2,.yp-sb-title,.hero-title';
+    var twDone = [];
+    function typewrite(el) {
+      if (!el || twDone.indexOf(el) > -1) return;
+      var full = (el.textContent || '').trim();
+      if (!full || full.length > 64) return;
+      twDone.push(el);
+      if (!d3.live || REDUCED || slowDev) return;
+      el.innerHTML = '<span style="visibility:hidden">' + full.replace(/[&<>]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]); }) + '</span>' +
+        '<span style="position:absolute;inset-inline-start:0;top:0">' + '</span>';
+      var live = el.lastChild;
+      el.style.position = 'relative';
+      var i = 0;
+      var iv = setInterval(function () {
+        i++;
+        live.textContent = full.slice(0, i);
+        if (i >= full.length) { clearInterval(iv); el.textContent = full; el.style.position = ''; }
+      }, 16);
+      setTimeout(function () { if (i < full.length) { clearInterval(iv); el.textContent = full; } }, 2200);
+    }
+    function scanTW() {
+      if (!API.available || REDUCED) return;
+      var els = doc.querySelectorAll(TW_SEL);
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        if (twDone.indexOf(el) > -1) continue;
+        if (el.getClientRects().length && inView(el)) typewrite(el);
+      }
+    }
+
+    /* ------------------------------------------ E3 شوية جزيئات في الهيرو */
+    function particles() {
+      if (!d3.live || slowDev) return;
+      var hero = doc.querySelector('.hero-banner');
+      if (!hero || hero.querySelector('.yp-particle')) return;
+      for (var i = 0; i < 5; i++) {
+        var p = doc.createElement('span');
+        p.className = 'yp-particle';
+        p.style.left = (12 + i * 17) + '%';
+        p.style.top = (30 + (i % 3) * 18) + '%';
+        p.style.animationDelay = (i * 1.7) + 's';
+        hero.appendChild(p);
+      }
+    }
+
+    /* -------------------------------- F4/F5 رد فعل النسخ والحفظ */
+    doc.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var copy = t.closest('[data-act="copy-code"],[data-copy],.yp-t-copy');
+      if (copy) { setTimeout(function () { API.toast('اتنسخ'); }, 40); return; }
+      var save = t.closest('[data-act="save"],[data-act="download-html"],#yp-vb-down');
+      if (save && d3.live) {
+        save.classList.add('yp-flash-ok');
+        setTimeout(function () { save.classList.remove('yp-flash-ok'); }, 700);
+      }
+    }, true);
+
+    /* ------------------------------------------- C6 اهتزاز عند خطأ */
+    function shake(el) {
+      if (!el || !el.classList || !d3.live) return;
+      el.classList.remove('yp-shake');
+      void el.offsetWidth;
+      el.classList.add('yp-shake');
+      setTimeout(function () { el.classList.remove('yp-shake'); }, 360);
+    }
+    doc.addEventListener('invalid', function (e) { shake(e.target); }, true);
+
+    /* ------------------------------------------ G4 كشف الجهاز البطيء */
+    (function fpsProbe() {
+      var deltas = [], last = 0;
+      function collect(t) {
+        if (last) deltas.push(t - last);
+        last = t;
+        if (deltas.length < 30) { requestAnimationFrame(collect); return; }
+        deltas.sort(function (a, b) { return a - b; });
+        var med = deltas[Math.floor(deltas.length / 2)] || 16.7;
+        API.fps = Math.round(1000 / med);
+        if (med > 28) { slowDev = true; root.classList.add('yp-lite'); set3D(false); }
+      }
+      setTimeout(function () { requestAnimationFrame(collect); }, 1800);
+    })();
+    try {
+      if (navigator.deviceMemory && navigator.deviceMemory <= 1) { slowDev = true; root.classList.add('yp-lite'); set3D(false); }
+    } catch (e) {}
+
+    /* ----------------------------------------------- ربط بالسكرول */
+    window.addEventListener('scroll', function () {
+      if (ticking2) return;
+      ticking2 = true;
+      requestAnimationFrame(function () { ticking2 = false; progress(); headerGlow(); });
+    }, { passive: true });
+    var ticking2 = false;
+    API.tw = { scan: scanTW, force: function (el) { typewrite(el); }, count: function () { return twDone.length; } };
+    setTimeout(function () { progress(); headerGlow(); particles(); scanTW(); }, 400);
+    setTimeout(function () { scanTW(); }, 1400);
 
     API.animateCounter = animateCounter;
   }
